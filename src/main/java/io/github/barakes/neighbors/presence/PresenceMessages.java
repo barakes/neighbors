@@ -31,6 +31,11 @@ public final class PresenceMessages {
         return "{\"type\":\"done\",\"seat\":" + seat + "}";
     }
 
+    /** To one person only: a neighbor sent a kind word, by its number in the page's fixed list. */
+    public static String cheer(int kind) {
+        return "{\"type\":\"cheer\",\"kind\":" + kind + "}";
+    }
+
     /** To one person only: too many windows are already lit from their address; try again later. */
     public static String tooMany() {
         return "{\"type\":\"tooMany\"}";

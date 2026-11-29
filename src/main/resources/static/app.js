@@ -69,6 +69,14 @@ const TEXTS = {
     doneNoteLadder: "החלון שלך זוהר עכשיו אצל כל השכנים, והצעד סומן בסולם שלך.",
     again: "עוד משהו קטן?",
 
+    // Kind words between neighbors (questions 12 and 13). Only these, never free text.
+    // The order matters: the server knows them by their number in this list (CHEER_KINDS = 4).
+    cheers: ["כל הכבוד!", "הצלחת!", "איזה יופי שהתגברת!", "וואו!"],
+    cheerQuestion: "מישהו מהשכנים סיים עכשיו משהו קטן. רוצה לשלוח מילה טובה?",
+    cheerLater: "לא עכשיו",
+    cheerSent: "נשלח. תודה שעודדת.",
+    cheerReceived: (word) => `מישהו מהשכנים שלח לך: ${word}`,
+
     // A fifth group, only for people with a ladder: their own steps as tasks.
     ladderGroup: "הסולם שלי",
     ladderHint: "הצעדים שלך",
@@ -136,6 +144,9 @@ const WINDOWS = 30;        // the same as SEATS on the server
 const GLOW_MS = 2500;
 const PING_MS = 25_000;    // the server lets go of a page silent for 90 seconds
 const RECONNECT_MS = 3000;
+const CHEER_OFFER_MS = 60_000;   // the server accepts a kind word for 2 minutes after someone finishes
+const CHEER_SENT_MS = 2500;
+const CHEER_RECEIVED_MS = 8000;
 
 const $ = (id) => document.getElementById(id);
 
@@ -155,6 +166,9 @@ const state = {
 
 let kindWordIndex = 0;
 let doneTitleIndex = 0;
+let cheerSeat = -1;        // the window a kind word would go to now
+let cheerOfferTimer = null;
+let cheerReceivedTimer = null;
 
 let socket = null;
 let leaving = false; // the page is being left: don't reconnect
@@ -195,6 +209,16 @@ STUCK.forEach((item) => {
 });
 $("ladder-link").textContent = TEXTS.ladderLink;
 $("not-therapy").textContent = TEXTS.notTherapy;
+$("cheer-question").textContent = TEXTS.cheerQuestion;
+$("cheer-later").textContent = TEXTS.cheerLater;
+TEXTS.cheers.forEach((word, kind) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "choice";
+    button.textContent = word;
+    button.addEventListener("click", () => sendCheer(kind));
+    $("cheer-options").append(button);
+});
 $("custom-label").textContent = TEXTS.customLabel;
 $("custom-task").placeholder = TEXTS.customPlaceholder;
 $("custom-start").textContent = TEXTS.customStart;
@@ -439,6 +463,53 @@ function glow(seat) {
     setTimeout(() => w.classList.remove("glow"), GLOW_MS);
 }
 
+// --- Kind words ----------------------------------------------------------------------------------
+
+// Someone else's window just glowed: offer to send them a kind word.
+// Not before "I'm here", and not while the reader is in the middle of "not yet": that's their moment.
+function offerCheer(seat) {
+    if (seat === state.mySeat || ["start", "stuck", "reply"].includes(state.step)) {
+        return;
+    }
+    cheerSeat = seat;
+    $("cheer-question").textContent = TEXTS.cheerQuestion;
+    $("cheer-options").hidden = false;
+    $("cheer-later").hidden = false;
+    $("cheer-card").hidden = false;
+    clearTimeout(cheerOfferTimer);
+    cheerOfferTimer = setTimeout(hideCheerOffer, CHEER_OFFER_MS);
+}
+
+function sendCheer(kind) {
+    if (cheerSeat < 0) {
+        return;
+    }
+    send(`cheer ${cheerSeat} ${kind}`);
+    cheerSeat = -1;
+    $("cheer-question").textContent = TEXTS.cheerSent;
+    $("cheer-options").hidden = true;
+    $("cheer-later").hidden = true;
+    clearTimeout(cheerOfferTimer);
+    cheerOfferTimer = setTimeout(hideCheerOffer, CHEER_SENT_MS);
+}
+
+function hideCheerOffer() {
+    cheerSeat = -1;
+    $("cheer-card").hidden = true;
+}
+
+// A kind word for the reader. Shown for a few seconds; nobody is told about words they didn't get.
+function showCheerReceived(kind) {
+    const word = TEXTS.cheers[kind];
+    if (!word) {
+        return;
+    }
+    $("cheer-received").textContent = TEXTS.cheerReceived(word);
+    $("cheer-received").hidden = false;
+    clearTimeout(cheerReceivedTimer);
+    cheerReceivedTimer = setTimeout(() => { $("cheer-received").hidden = true; }, CHEER_RECEIVED_MS);
+}
+
 // --- Talking to the server -----------------------------------------------------------------------
 
 function send(word) {
@@ -479,6 +550,9 @@ function connect() {
             render();
         } else if (message.type === "done") {
             glow(message.seat);
+            offerCheer(message.seat);
+        } else if (message.type === "cheer") {
+            showCheerReceived(message.kind);
         } else if (message.type === "tooMany") {
             state.step = "start";
             render();
@@ -564,7 +638,10 @@ $("done-button").addEventListener("click", () => {
     render();
 });
 
+$("cheer-later").addEventListener("click", hideCheerOffer);
+
 $("not-yet-button").addEventListener("click", () => {
+    hideCheerOffer();
     state.step = "stuck";
     render();
     $("stuck-question").focus();

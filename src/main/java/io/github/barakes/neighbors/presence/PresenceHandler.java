@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -30,6 +31,8 @@ import io.github.barakes.neighbors.limits.ClientAddress;
  *   <li>"here" when its person presses "I'm here": they get a window of their own, chosen at random;</li>
  *   <li>"start" when they pick a small task (the server never learns which task);</li>
  *   <li>"done" when they finish it: their window glows for a moment for everyone;</li>
+ *   <li>"cheer SEAT KIND" to send a kind word to someone who just finished: KIND is a number in a fixed
+ *       list the page holds ("כל הכבוד!", "וואו!"...), so no free text ever passes between people;</li>
  *   <li>"ping" every 25 seconds, to say the page is still there.</li>
  * </ul>
  * A task that isn't marked done disappears quietly after 30 minutes. A page that stays silent for
@@ -37,7 +40,9 @@ import io.github.barakes.neighbors.limits.ClientAddress;
  * lit for someone who left; the page reconnects by itself when it wakes.
  * <p>
  * Limits against abuse: one glow a minute per person, at most 10 lit windows and 20 open pages from one
- * address. Not lower: on mobile networks many unrelated people often share one address.
+ * address. Not lower: on mobile networks many unrelated people often share one address. A kind word only
+ * reaches someone who finished in the last 2 minutes, at most once from each neighbor for each finish,
+ * and only the person it was sent to hears it. Nobody is ever told how many kind words they didn't get.
  * <p>
  * Kept only in memory, never in the database: nothing about who was here, or when, is stored.
  */
@@ -52,6 +57,9 @@ public class PresenceHandler extends TextWebSocketHandler {
     static final Duration GLOW_COOLDOWN = Duration.ofMinutes(1);
     static final int MAX_WINDOWS_PER_ADDRESS = 10;
     static final int MAX_PAGES_PER_ADDRESS = 20;
+    static final Duration CHEER_WINDOW = Duration.ofMinutes(2);
+    /** How many kind words the page's list holds. */
+    static final int CHEER_KINDS = 4;
 
     private final Clock clock;
     private final ClientAddress clientAddress;
@@ -80,6 +88,7 @@ public class PresenceHandler extends TextWebSocketHandler {
         final String address;
         Instant busySince; // null when not doing a task
         Instant lastGlow;  // null until their first glow
+        final Set<String> cheeredBy = new HashSet<>(); // who sent a kind word since the last glow
 
         Neighbor(int seat, String address) {
             this.seat = seat;
@@ -114,11 +123,15 @@ public class PresenceHandler extends TextWebSocketHandler {
             return;
         }
         page.lastHeard = clock.instant();
-        switch (message.getPayload().trim()) {
+        String word = message.getPayload().trim();
+        switch (word) {
             case "here" -> join(session.getId(), page);
             case "start" -> start(session.getId());
             case "done" -> done(session.getId());
             default -> {
+                if (word.startsWith("cheer ")) {
+                    cheer(session.getId(), word.substring("cheer ".length()));
+                }
                 // "ping" and anything else: being heard was the point.
             }
         }
@@ -224,9 +237,49 @@ public class PresenceHandler extends TextWebSocketHandler {
         boolean mayGlow = neighbor.lastGlow == null || !now.isBefore(neighbor.lastGlow.plus(GLOW_COOLDOWN));
         if (mayGlow && neighbor.seat >= 0) {
             neighbor.lastGlow = now;
+            neighbor.cheeredBy.clear();
             broadcast(new TextMessage(PresenceMessages.done(neighbor.seat)));
         }
         broadcast(presenceMessage());
+    }
+
+    /** A kind word to the person in that window, if they just finished something. Only they hear it. */
+    private void cheer(String id, String details) {
+        if (!present.containsKey(id)) {
+            return;
+        }
+        String[] parts = details.trim().split(" ");
+        if (parts.length != 2) {
+            return;
+        }
+        int seat;
+        int kind;
+        try {
+            seat = Integer.parseInt(parts[0]);
+            kind = Integer.parseInt(parts[1]);
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (seat < 0 || kind < 0 || kind >= CHEER_KINDS) {
+            return;
+        }
+        int targetSeat = seat;
+        Map.Entry<String, Neighbor> target = present.entrySet().stream()
+                .filter(entry -> entry.getValue().seat == targetSeat)
+                .findFirst()
+                .orElse(null);
+        if (target == null || target.getKey().equals(id)) {
+            return;
+        }
+        Neighbor to = target.getValue();
+        boolean justFinished = to.lastGlow != null && !clock.instant().isAfter(to.lastGlow.plus(CHEER_WINDOW));
+        if (!justFinished || !to.cheeredBy.add(id)) {
+            return;
+        }
+        Page page = pages.get(target.getKey());
+        if (page != null) {
+            send(page.session, new TextMessage(PresenceMessages.cheer(kind)));
+        }
     }
 
     private void leave(String id) {

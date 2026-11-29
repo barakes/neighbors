@@ -339,4 +339,114 @@ class PresenceHandlerTest {
         assertEquals("{\"type\":\"done\",\"seat\":17}", PresenceMessages.done(17));
         assertEquals("{\"type\":\"tooMany\"}", PresenceMessages.tooMany());
     }
+
+    // --- Kind words ---
+
+    private static TextMessage cheer(int kind) {
+        return new TextMessage(PresenceMessages.cheer(kind));
+    }
+
+    /** Opens a page and presses "I'm here". */
+    private WebSocketSession here(String id) throws Exception {
+        WebSocketSession session = open(id);
+        say(session, "here");
+        return session;
+    }
+
+    /** Starts a task and finishes it: the window glows. */
+    private void finish(WebSocketSession session) throws Exception {
+        say(session, "start");
+        say(session, "done");
+    }
+
+    @Test
+    void aKindWordReachesOnlyTheOneWhoFinished() throws Exception {
+        WebSocketSession finisher = here("finisher");
+        WebSocketSession sender = here("sender");
+        WebSocketSession other = here("other");
+        finish(finisher);
+        say(sender, "cheer " + handler.seatOf("finisher") + " 2");
+        verify(finisher).sendMessage(cheer(2));
+        verify(sender, never()).sendMessage(cheer(2));
+        verify(other, never()).sendMessage(cheer(2));
+    }
+
+    @Test
+    void noKindWordForSomeoneWhoDidNotJustFinish() throws Exception {
+        WebSocketSession person = here("person");
+        WebSocketSession sender = here("sender");
+        say(sender, "cheer " + handler.seatOf("person") + " 0");
+        verify(person, never()).sendMessage(cheer(0));
+    }
+
+    @Test
+    void aKindWordComesOnlyWithinTwoMinutesOfFinishing() throws Exception {
+        WebSocketSession finisher = here("finisher");
+        WebSocketSession sender = here("sender");
+        finish(finisher);
+        clock.advance(PresenceHandler.CHEER_WINDOW.plusSeconds(1));
+        say(sender, "cheer " + handler.seatOf("finisher") + " 0");
+        verify(finisher, never()).sendMessage(cheer(0));
+    }
+
+    @Test
+    void eachNeighborSendsOneKindWordForEachFinish() throws Exception {
+        WebSocketSession finisher = here("finisher");
+        WebSocketSession sender = here("sender");
+        finish(finisher);
+        say(sender, "cheer " + handler.seatOf("finisher") + " 1");
+        say(sender, "cheer " + handler.seatOf("finisher") + " 1");
+        verify(finisher, times(1)).sendMessage(cheer(1));
+
+        // The next finish (after the glow's one-minute rest) can be cheered again.
+        clock.advance(PresenceHandler.GLOW_COOLDOWN);
+        finish(finisher);
+        say(sender, "cheer " + handler.seatOf("finisher") + " 1");
+        verify(finisher, times(2)).sendMessage(cheer(1));
+    }
+
+    @Test
+    void manyNeighborsCanCheerTheSameFinish() throws Exception {
+        WebSocketSession finisher = here("finisher");
+        WebSocketSession first = here("first");
+        WebSocketSession second = here("second");
+        finish(finisher);
+        say(first, "cheer " + handler.seatOf("finisher") + " 3");
+        say(second, "cheer " + handler.seatOf("finisher") + " 3");
+        verify(finisher, times(2)).sendMessage(cheer(3));
+    }
+
+    @Test
+    void youCannotCheerYourself() throws Exception {
+        WebSocketSession person = here("person");
+        finish(person);
+        say(person, "cheer " + handler.seatOf("person") + " 0");
+        verify(person, never()).sendMessage(cheer(0));
+    }
+
+    @Test
+    void onlySomeoneWhoPressedHereCanCheer() throws Exception {
+        WebSocketSession finisher = here("finisher");
+        WebSocketSession viewer = open("viewer");
+        finish(finisher);
+        say(viewer, "cheer " + handler.seatOf("finisher") + " 0");
+        verify(finisher, never()).sendMessage(cheer(0));
+    }
+
+    @Test
+    void onlyTheWordsOnTheListAndNothingElse() throws Exception {
+        WebSocketSession finisher = here("finisher");
+        WebSocketSession sender = here("sender");
+        finish(finisher);
+        int seat = handler.seatOf("finisher");
+        say(sender, "cheer " + seat + " " + PresenceHandler.CHEER_KINDS);
+        say(sender, "cheer " + seat + " -1");
+        say(sender, "cheer " + seat + " you are great");
+        say(sender, "cheer " + seat);
+        verify(finisher, never()).sendMessage(cheer(PresenceHandler.CHEER_KINDS));
+        verify(finisher, never()).sendMessage(cheer(-1));
+        // Nothing went out at all: the only message after the glow would have been a cheer.
+        say(sender, "cheer " + seat + " 0");
+        verify(finisher, times(1)).sendMessage(cheer(0));
+    }
 }

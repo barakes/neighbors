@@ -28,6 +28,17 @@
         <p class="count" id="count" aria-live="polite"></p>
     </header>
 
+    <!-- Someone just finished something small: a kind word for them, from a fixed list. At the top, where it's seen. -->
+    <section class="cheer-card" id="cheer-card" hidden>
+        <p class="cheer-question" id="cheer-question"></p>
+        <div class="cheer-options" id="cheer-options"></div>
+        <button type="button" class="back-button" id="cheer-later"></button>
+    </section>
+
+    <!-- A kind word someone sent to the reader. -->
+    <p class="cheer-received" id="cheer-received" role="status" aria-live="polite" hidden></p>
+
+
     <div class="street">
         <!-- The windows are added by app.js. Decorative: the count line says the same in words. -->
         <div class="building" id="building" aria-hidden="true">

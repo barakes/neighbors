@@ -316,6 +316,49 @@ body {
     line-height: 1.6;
 }
 
+/* A kind word for someone who just finished. */
+.cheer-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    background: var(--building);
+}
+
+.cheer-question {
+    margin: 0;
+    text-align: center;
+    font-size: 16px;
+}
+
+.cheer-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.cheer-options .choice {
+    min-height: 48px;
+}
+
+.cheer-card .back-button {
+    align-self: center;
+}
+
+/* A kind word someone sent: warm and short, then it goes. */
+.cheer-received {
+    margin: 0;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--building);
+    color: var(--link);
+    text-align: center;
+    font-size: 18px;
+    font-weight: 600;
+}
+
 /* "Something else": one short line of the person's own. */
 .custom-form {
     display: flex;
