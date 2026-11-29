@@ -2,7 +2,7 @@
 // Most important: the help page opens even with no internet at all.
 //
 // Change VERSION whenever any of the files below change, so phones replace their old copy.
-const VERSION = "small-steps-v8";
+const VERSION = "small-steps-v9";
 
 const FILES = [
     "/",
@@ -48,7 +48,11 @@ self.addEventListener("fetch", (event) => {
         return;
     }
     event.respondWith(
-        fetch(request)
+        // "no-cache": always ask the server, never take the browser's own stored copy without asking.
+        // Otherwise, after an update, the browser could hand over an old page together with a new script,
+        // and the page would break until a hard refresh. (The URL, not the request: a page request
+        // can't be copied with new options.)
+        fetch(request.url, { cache: "no-cache", credentials: "same-origin" })
             .then((response) => {
                 const copy = response.clone();
                 caches.open(VERSION).then((cache) => cache.put(request, copy));
