@@ -15,6 +15,8 @@ const TEXTS = {
         "אם קשה מאוד, יש קישור לעזרה בכל מסך.",
     ],
     introOk: "הבנתי, להיכנס",
+    // Under the building, always (the full first screen is shown only once on each phone).
+    notTherapy: "\"שכנים\" היא לא טיפול. בכל מצוקה, יש עזרה בכפתור למטה.",
 
     greetingBefore: "טוב שבאת",
     greetingAfter: "החלון שלך דלוק",
@@ -192,6 +194,7 @@ STUCK.forEach((item) => {
     $("stuck-answers").append(button);
 });
 $("ladder-link").textContent = TEXTS.ladderLink;
+$("not-therapy").textContent = TEXTS.notTherapy;
 $("custom-label").textContent = TEXTS.customLabel;
 $("custom-task").placeholder = TEXTS.customPlaceholder;
 $("custom-start").textContent = TEXTS.customStart;
