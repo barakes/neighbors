@@ -53,7 +53,7 @@ On a phone, "Add to home screen" installs it like an app.)*
 
 **Help, always**
 - **"קשה מאוד עכשיו? כאן יש עזרה"** is a button fixed at the bottom of every screen. It opens a page of help lines:
-  emergency numbers, ERAN, SAHAR, NATAL, the sexual-assault crisis lines and more, numbers that dial on tap.
+  emergency numbers, ERAN, SAHAR, NATAL and the sexual-assault crisis lines, numbers that dial on tap.
   It works without signing in, **and without internet**: the app keeps it on the phone.
 
 ## Privacy and security
@@ -218,4 +218,5 @@ Database tests run against a real, temporary PostgreSQL in Docker (Testcontainer
 - The sign-in token is kept in the browser's local storage, which suits an app without user-generated HTML;
   a version with more users would move it to an `HttpOnly` cookie.
 - The help lines and their hours were checked in November 2026 and must be checked again before every release.
-  The health funds' mental-health lines aren't listed by number yet: sources disagree, so the page points to each fund's own site.
+  Only lines that answer right away are listed. The health funds' lines were left out on purpose: they can keep
+  someone waiting, and a hard moment doesn't always have that time.
