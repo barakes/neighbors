@@ -36,6 +36,10 @@ On a phone, "Add to home screen" installs it like an app.)*
   Each answer ("it looks too big", "I have no strength", "I'm afraid of what will happen"...) gets its own reply
   and next steps: try again, an easier task, or just stay. "It's very hard, not only the task" leads straight to
   the help page. No free text and no AI: every reply can be checked by a professional, and nothing leaves the phone.
+- **"תזכירו לי אחר כך" ("remind me later")**, only when the person asks: in 15 minutes, an hour or 3 hours, a
+  notification says *"As agreed, we're reminding you: the task you chose is waiting. And if now isn't a good time,
+  that's fine too."* Opening it goes straight back to the task. Once, never again, and "done" cancels it.
+  Never "you haven't been here for 3 days". No account needed: a reminder belongs to a phone, not to a person.
 - **Kind words.** When a neighbor's window glows, you can send them one of four fixed words ("כל הכבוד!", "וואו!"...).
   Only they see it, at most once from each neighbor for each finish, and only within 2 minutes.
   Nobody is ever told how many kind words they didn't get.
@@ -82,6 +86,15 @@ The guiding rule: whatever isn't collected can't leak.
 - **Text people write is always shown as text** (`textContent`, never `innerHTML`), so it can't run as code.
 - **The offline copy never includes API answers**, so one person's ladder can't stay on a shared phone.
 - **No third parties:** no analytics, no ads, no external fonts (loading one would tell another company who visits).
+  The one exception is reminders, which can't work without the phone maker's push service (Google, Apple, Mozilla).
+  So they're opt-in, and **every message is encrypted for the phone alone** (RFC 8291, written with the JDK only and
+  checked byte for byte against the RFC's own example): the push service carries it but can't read it.
+- **Reminders keep almost nothing:** the phone's push address, its keys and the time. Not the task, not an account.
+  Sent once and deleted. The text never says what the task is or what the app is for: a locked screen is seen by others.
+- **The server sends pushes only to real push services** (Google, Apple, Mozilla, Microsoft), over plain HTTPS,
+  without following redirects. Otherwise anyone could make it send requests to any address (SSRF).
+- **VAPID** (RFC 8292): every push is signed with the server's private key, so nobody else can send to these phones
+  even if they learn a push address. The server refuses to start without the keys, or with two keys that aren't a pair.
 - **Security headers on every answer** (`SecurityHeadersFilter`): a strict **Content-Security-Policy** (scripts and
   styles only from this site, as files: no inline scripts at all, so injected code wouldn't run even if it got in),
   `Referrer-Policy: no-referrer` (a help line never learns which app someone came from), `nosniff`,
@@ -107,6 +120,10 @@ The guiding rule: whatever isn't collected can't leak.
   (`wake.yml`) visits it every 10 minutes from 16:00 to 00:00 Israel time (winter), when people are most likely to come.
   Not around the clock, because the free hours are shared with my other projects.
 - **The help page works offline**, from the copy the service worker keeps on the phone.
+- **Reminders only when the server can keep them.** A sleeping server can't send anything, so a reminder is offered
+  only for times inside the awake hours (the same hours as `wake.yml`, in UTC so they don't move with daylight saving).
+  One that came due while the server slept anyway is dropped rather than sent hours late. With a server that never
+  sleeps, the hours are set to empty and any time works, with no code change.
 - **Updates reach everyone.** The service worker always asks the server first (`cache: "no-cache"`), and the server
   tells browsers to check before reusing their copy. Without this, a browser once served an old page with a new
   script after an update, and the page stopped working until a hard refresh.
@@ -127,6 +144,7 @@ The guiding rule: whatever isn't collected can't leak.
 | Framework | Spring Boot 4.2 (Web MVC, WebSocket, Data JPA, Validation, Scheduling) |
 | Database | PostgreSQL 17 (Neon), Flyway migrations, Hibernate schema validation |
 | Security | AES-256-GCM (`javax.crypto`), BCrypt (Spring Security Crypto), SHA-256 hashed tokens |
+| Push | Web Push with RFC 8291 encryption and VAPID (RFC 8292), ECDH P-256, HKDF, ES256: JDK only, no library |
 | Real-time | Raw WebSocket with a tiny protocol (`here`, `start`, `done`, `cheer`, `ping`) |
 | Client | Plain HTML, CSS and JavaScript; an installable web app (manifest + service worker) |
 | Tests | JUnit, Mockito, Testcontainers (a real PostgreSQL) |
@@ -146,8 +164,14 @@ flowchart LR
     LC --> AS
     LC --> LS[LadderService]
     LS --> TC[TextCipher<br/>AES-256-GCM]
-    AS --> DB[(PostgreSQL<br/>accounts, login_tokens, ladder_steps)]
+    F --> RC[ReminderController]
+    RC --> RS[ReminderService<br/>every minute: what's due]
+    RS --> WP[WebPushCrypto + Vapid]
+    WP -- encrypted push --> PS[Push service<br/>Google, Apple, Mozilla]
+    PS -. notification .-> P
+    AS --> DB[(PostgreSQL<br/>accounts, login_tokens,<br/>ladder_steps, reminders)]
     LS --> DB
+    RS --> DB
     SW[Service worker] -. keeps pages offline .-> P
 ```
 
@@ -170,8 +194,12 @@ so the database only ever sees bytes.
 | `DELETE` | `/api/ladder/{id}` | → `204` |
 | `POST` | `/api/ladder/{id}/reached` | → the step, reached for good |
 | `PUT` | `/api/ladder/order` | `{"ids":[...]}`, every step exactly once → the ladder in its new order |
+| `GET` | `/api/reminders/options` | `{"publicKey","minutes":[...],"fromUtc","untilUtc"}`: the server's VAPID key and the choices it can keep now |
+| `POST` | `/api/reminders` | `{"endpoint","p256dh","auth","minutes"}` → `201`; `400` not a push service, bad keys or a time it can't keep; `429` |
+| `POST` | `/api/reminders/cancel` | `{"endpoint"}` → `204` |
 
 Every `/api/ladder` and account call (except register and login) needs `Authorization: Bearer <token>`.
+Reminders need no account.
 
 ## Running it
 
@@ -182,6 +210,7 @@ Needs Java 25, a PostgreSQL database, and these environment variables:
 | `DB_URL` | `jdbc:postgresql://host/dbname?sslmode=require` |
 | `DB_USERNAME`, `DB_PASSWORD` | the database user |
 | `LADDER_KEY` | Base64 of 32 random bytes. Keep a copy somewhere safe: without it, saved ladders can't be read. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | The server's push keys. Run `VapidKeyGenerator` once (right-click, Run) and copy the two values. |
 
 A key, in PowerShell:
 
@@ -193,7 +222,7 @@ Then `./gradlew bootRun` and open http://localhost:8080. Flyway creates the tabl
 
 ## Tests
 
-`./gradlew test` (Docker must be running): 87 tests, run by GitHub Actions on every push.
+`./gradlew test` (Docker must be running): 113 tests, run by GitHub Actions on every push.
 
 - **Presence:** windows, tasks, the 30-minute timeout (with a clock the test moves forward), who hears what,
   silent pages let go after 90 seconds, pings keeping a page alive, one glow a minute, the per-address limits,
@@ -204,6 +233,11 @@ Then `./gradlew bootRun` and open http://localhost:8080. Flyway creates the tabl
 - **Ladder:** the default ladder, editing and reordering, nobody touching someone else's steps, limits, and
   **the raw database bytes don't contain the text**.
 - **Encryption:** round trip, a new IV every time, changed bytes refused, another owner's row refused, another key refused.
+- **Push:** the encryption matches RFC 8291's example **byte for byte**; the VAPID token is signed and verifiable;
+  mismatched keys are refused at start.
+- **Reminders:** sent once when due and not before, replaced when asked again, cancelled by "done", dropped when
+  the server woke too late, only real push services (no `http`, other hosts, look-alike hosts, user info or other ports),
+  only the offered times and only in the awake hours, and one phone's broken keys don't stop the others.
 - **Limits:** the sliding window, separate addresses, the client address header (for HTTP and for WebSocket).
 - **The HTTP API end to end:** real requests through the controllers and the headers filter, checking the
   status codes: 401 without a token, 404 for someone else's step, 400 and 409 on sign-up, 429 after too many

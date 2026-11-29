@@ -55,6 +55,17 @@ const TEXTS = {
     notYetButton: "עוד לא עשיתי",
     changeTask: "לבחור משהו אחר",
 
+    // "Remind me later" (question 16: "as agreed, we remind"). The reminder's own words are in sw.js.
+    remindButton: "תזכירו לי אחר כך",
+    remindQuestion: "מתי להזכיר?",
+    remindChoice: { 15: "בעוד רבע שעה", 60: "בעוד שעה", 180: "בעוד שלוש שעות" },
+    remindNote: "ההתראה לא תגיד מה המשימה. היא רק תזכיר שמשהו קטן מחכה לך.",
+    remindSet: { 15: "נזכיר לך בעוד רבע שעה.", 60: "נזכיר לך בעוד שעה.", 180: "נזכיר לך בעוד שלוש שעות." },
+    remindHours: (from, until) => `אפשר לקבל תזכורות בין ${from} ל־${until}. נשמח להזכיר לך אז.`,
+    remindNoSupport: "בטלפון הזה אי אפשר לקבל תזכורות מהדפדפן. באייפון, צריך קודם להוסיף את \"שכנים\" למסך הבית.",
+    remindBlocked: "ההתראות חסומות. אפשר לאפשר אותן בהגדרות של הטלפון או של הדפדפן.",
+    remindFailed: "לא הצלחנו לקבוע תזכורת. אפשר לנסות שוב בעוד רגע.",
+
     // "Not yet": a short conversation with answers written in advance. No free text, nothing leaves the phone.
     stuckQuestion: "מה הכי מקשה עכשיו?",
     tryAgain: "אני מנסה",
@@ -137,6 +148,7 @@ const KIND_WORDS = [
 
 const TOKEN_KEY = "neighbors.token"; // the same as in ladder.js
 const INTRO_KEY = "neighbors.introSeen";
+const REMINDER_KEY = "neighbors.reminder"; // the task a reminder is for: kept on the phone only
 // "I'm here" is remembered while the app stays open, so coming back from the ladder or the help page
 // doesn't ask again.
 const HERE_KEY = "neighbors.here";
@@ -194,6 +206,9 @@ $("tasks-back").textContent = TEXTS.back;
 $("done-button").textContent = TEXTS.doneButton;
 $("not-yet-button").textContent = TEXTS.notYetButton;
 $("change-task").textContent = TEXTS.changeTask;
+$("remind-button").textContent = TEXTS.remindButton;
+$("remind-question").textContent = TEXTS.remindQuestion;
+$("remind-back").textContent = TEXTS.back;
 $("stuck-question").textContent = TEXTS.stuckQuestion;
 $("stuck-back").textContent = TEXTS.back;
 
@@ -287,6 +302,7 @@ function render() {
     $("tasks-panel").hidden = state.step !== "tasks";
     $("doing-panel").hidden = state.step !== "doing";
     $("stuck-panel").hidden = state.step !== "stuck";
+    $("remind-panel").hidden = state.step !== "remind";
     $("reply-panel").hidden = state.step !== "reply";
     $("done-panel").hidden = state.step !== "done";
 
@@ -356,6 +372,7 @@ function replyAction(kind) {
         showReply(nextKindWord(), ["try", "more"]);
     } else {
         // "easier" and "be": the task is let go; the window stays lit.
+        cancelReminder();
         state.step = "groups";
         state.ladderStep = null;
         render();
@@ -463,6 +480,156 @@ function glow(seat) {
     setTimeout(() => w.classList.remove("glow"), GLOW_MS);
 }
 
+// --- "Remind me later" ---------------------------------------------------------------------------
+// The server keeps only the phone's push address and when to send. The task stays here, in localStorage,
+// so that opening the reminder brings the person straight back to it.
+
+function loadReminder() {
+    try {
+        return JSON.parse(localStorage.getItem(REMINDER_KEY));
+    } catch {
+        return null;
+    }
+}
+
+function saveReminder(reminder) {
+    try {
+        if (reminder) {
+            localStorage.setItem(REMINDER_KEY, JSON.stringify(reminder));
+        } else {
+            localStorage.removeItem(REMINDER_KEY);
+        }
+    } catch {
+        // Not kept: the reminder still comes, it just opens on the building.
+    }
+}
+
+function pushSupported() {
+    return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+// "HH:mm" in UTC (from the server) as the reader's own clock shows it today.
+function localTime(utc) {
+    const [hours, minutes] = utc.split(":").map(Number);
+    const date = new Date();
+    date.setUTCHours(hours, minutes, 0, 0);
+    return date.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+async function openRemind() {
+    state.step = "remind";
+    render();
+    $("remind-question").focus();
+    const choices = $("remind-choices");
+    choices.replaceChildren();
+    $("remind-note").textContent = TEXTS.remindNote;
+    if (!pushSupported()) {
+        $("remind-note").textContent = TEXTS.remindNoSupport;
+        return;
+    }
+    if (Notification.permission === "denied") {
+        $("remind-note").textContent = TEXTS.remindBlocked;
+        return;
+    }
+    let options;
+    try {
+        const response = await fetch("/api/reminders/options");
+        options = await response.json();
+    } catch {
+        $("remind-note").textContent = TEXTS.remindFailed;
+        return;
+    }
+    if (options.minutes.length === 0) {
+        $("remind-note").textContent = TEXTS.remindHours(localTime(options.fromUtc), localTime(options.untilUtc));
+        return;
+    }
+    options.minutes.forEach((minutes) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "choice";
+        button.textContent = TEXTS.remindChoice[minutes];
+        button.addEventListener("click", () => askForReminder(minutes, options.publicKey));
+        choices.append(button);
+    });
+}
+
+function base64urlToBytes(text) {
+    const base64 = text.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((text.length + 3) % 4);
+    return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+}
+
+async function askForReminder(minutes, publicKey) {
+    try {
+        // The phone asks the person here, only because they pressed a button for it.
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+            $("remind-note").textContent = TEXTS.remindBlocked;
+            return;
+        }
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: base64urlToBytes(publicKey),
+        });
+        const keys = subscription.toJSON().keys;
+        const response = await fetch("/api/reminders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ endpoint: subscription.endpoint, p256dh: keys.p256dh, auth: keys.auth, minutes }),
+        });
+        if (!response.ok) {
+            throw new Error(`status ${response.status}`);
+        }
+        saveReminder({ endpoint: subscription.endpoint, task: state.task, step: state.ladderStep,
+            dueAt: Date.now() + minutes * 60_000 });
+        $("remind-status").textContent = TEXTS.remindSet[minutes];
+        $("remind-status").hidden = false;
+        state.step = "doing";
+        render();
+    } catch {
+        $("remind-note").textContent = TEXTS.remindFailed;
+    }
+}
+
+// Done, or the task changed: the reminder isn't needed any more.
+function cancelReminder() {
+    const reminder = loadReminder();
+    saveReminder(null);
+    $("remind-status").hidden = true;
+    if (reminder && reminder.endpoint) {
+        fetch("/api/reminders/cancel", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ endpoint: reminder.endpoint }),
+        }).catch(() => {
+            // No connection: the reminder may still come; opening it just shows the building.
+        });
+    }
+}
+
+// Opened from the reminder: back to the task it was about. Late or unknown: just the building.
+function resumeFromReminder() {
+    const fromReminder = new URLSearchParams(location.search).has("reminder");
+    if (fromReminder) {
+        history.replaceState(null, "", "/");
+    }
+    const reminder = loadReminder();
+    if (!reminder || Date.now() > reminder.dueAt + 60 * 60_000) {
+        saveReminder(null);
+        return false;
+    }
+    if (!fromReminder) {
+        return false;
+    }
+    saveReminder(null);
+    state.task = reminder.task;
+    state.ladderStep = reminder.step;
+    state.step = "doing";
+    remember(HERE_KEY);
+    loadLadder();
+    return true;
+}
+
 // --- Kind words ----------------------------------------------------------------------------------
 
 // Someone else's window just glowed: offer to send them a kind word.
@@ -533,7 +700,7 @@ function connect() {
         if (state.step !== "start") {
             send("here");
         }
-        if (["doing", "stuck", "reply"].includes(state.step)) {
+        if (["doing", "stuck", "reply", "remind"].includes(state.step)) {
             send("start");
         }
     };
@@ -627,7 +794,15 @@ $("tasks-back").addEventListener("click", () => {
     render();
 });
 
+$("remind-button").addEventListener("click", openRemind);
+
+$("remind-back").addEventListener("click", () => {
+    state.step = "doing";
+    render();
+});
+
 $("done-button").addEventListener("click", () => {
+    cancelReminder();
     $("done-title").textContent = TEXTS.doneTitles[doneTitleIndex % TEXTS.doneTitles.length];
     doneTitleIndex++;
     state.step = "done";
@@ -653,6 +828,7 @@ $("stuck-back").addEventListener("click", () => {
 });
 
 $("change-task").addEventListener("click", () => {
+    cancelReminder();
     state.step = "groups";
     state.ladderStep = null;
     render();
@@ -687,7 +863,9 @@ function startApp() {
     $("intro").hidden = true;
     $("app").hidden = false;
     // Back from the ladder or the help page: still here, straight to the choices.
-    if (remembered(HERE_KEY)) {
+    if (resumeFromReminder()) {
+        // Straight back to the task the reminder was about.
+    } else if (remembered(HERE_KEY)) {
         state.step = "groups";
         loadLadder();
     }

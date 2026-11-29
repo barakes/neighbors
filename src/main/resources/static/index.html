@@ -80,7 +80,19 @@
         <p class="doing-line" id="doing-line"></p>
         <button type="button" class="here-button smaller" id="done-button"></button>
         <button type="button" class="secondary-button" id="not-yet-button"></button>
+        <p class="note" id="remind-status" aria-live="polite" hidden></p>
+        <button type="button" class="back-button" id="remind-button"></button>
         <button type="button" class="back-button" id="change-task"></button>
+    </section>
+
+    <!-- 4c. "Remind me later": when. Only if the person asks; the reminder never says what the task is. -->
+    <section class="panel" id="remind-panel" hidden>
+        <div class="row">
+            <p class="question" id="remind-question" tabindex="-1"></p>
+            <button type="button" class="back-button" id="remind-back"></button>
+        </div>
+        <div class="choices single" id="remind-choices"></div>
+        <p class="note" id="remind-note"></p>
     </section>
 
     <!-- 4a. "Not yet": what makes it hard right now? -->

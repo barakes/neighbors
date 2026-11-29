@@ -39,3 +39,16 @@ ladder:
   # The AES key that encrypts the ladder steps people write. Comes only from the environment variable.
   # Base64 of 32 random bytes. Losing it makes every saved ladder unreadable, so keep a copy somewhere safe.
   key: ${LADDER_KEY:}
+
+reminders:
+  # The server's VAPID keys: they prove to the push services that reminders come from this server.
+  # Only from environment variables; make them once with VapidKeyGenerator. The server won't start without them.
+  vapid-public-key: ${VAPID_PUBLIC_KEY:}
+  vapid-private-key: ${VAPID_PRIVATE_KEY:}
+  # How a push service can reach whoever runs the server: the site's address, so no personal email is published.
+  vapid-subject: ${VAPID_SUBJECT:https://small-steps-elsi.onrender.com}
+  # The hours the server is awake, in UTC, the same as wake.yml (16:00-00:00 in Israel in winter, 17:00-01:00 in summer).
+  # A reminder is offered only for these hours: a sleeping server can't send it. With a server that never sleeps,
+  # leave both empty, and any time is fine.
+  awake-from-utc: ${REMINDERS_FROM_UTC:14:00}
+  awake-until-utc: ${REMINDERS_UNTIL_UTC:22:00}

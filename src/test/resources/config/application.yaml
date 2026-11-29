@@ -2,3 +2,11 @@
 ladder:
   # A fixed key for tests only (the bytes 0..31). Never used anywhere else.
   key: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+
+reminders:
+  # A fixed key pair for tests only, made with VapidKeyGenerator for this file. Never used anywhere else.
+  vapid-public-key: BO2G1IuobP36NVDKLJ41Zbeaz8MZaPXRO8_XNlxhe9aOxjAfn_Azp22uE2G4gj7Qpg9JV4BoEWLxCvcYUmZgSEg
+  vapid-private-key: Dhe6f3EIjAG8ahctGUUOzntiHmnVQMVpBnFqyrO6eZs
+  # In tests, any hour: the tests that check the hours make their own window.
+  awake-from-utc: ""
+  awake-until-utc: ""

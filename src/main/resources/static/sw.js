@@ -2,7 +2,7 @@
 // Most important: the help page opens even with no internet at all.
 //
 // Change VERSION whenever any of the files below change, so phones replace their old copy.
-const VERSION = "small-steps-v12";
+const VERSION = "small-steps-v13";
 
 const FILES = [
     "/",
@@ -35,6 +35,39 @@ self.addEventListener("activate", (event) => {
         )
     );
     self.clients.claim();
+});
+
+// --- "Remind me later" ---
+// The words of the reminder live here. On a locked screen anyone may see them, so they never say what
+// the task is, or anything about why someone uses the app.
+const REMINDER = {
+    title: "שכנים",
+    body: "כמו שסיכמנו, אנחנו מזכירים: המשימה שבחרת מחכה לך. ואם עכשיו לא מתאים, גם זה בסדר.",
+};
+
+self.addEventListener("push", (event) => {
+    event.waitUntil(self.registration.showNotification(REMINDER.title, {
+        body: REMINDER.body,
+        icon: "/icons/icon-192.png",
+        badge: "/icons/icon-192.png",
+        lang: "he",
+        dir: "rtl",
+        tag: "task-reminder",
+    }));
+});
+
+// Opening the reminder: back to the app, at the task it was about.
+self.addEventListener("notificationclick", (event) => {
+    event.notification.close();
+    event.waitUntil(
+        self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+            const open = windows.find((client) => new URL(client.url).origin === location.origin);
+            if (open) {
+                return open.navigate("/?reminder=1").then((client) => (client || open).focus());
+            }
+            return self.clients.openWindow("/?reminder=1");
+        })
+    );
 });
 
 // Every request: try the internet first, so people always see the newest version.
