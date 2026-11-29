@@ -10,37 +10,51 @@ who is here right now. You can just be there, or do one small thing alongside th
 *(Free hosting: the first visit after a period of inactivity can take up to a minute while the server wakes up.
 On a phone, "Add to home screen" installs it like an app.)*
 
-> **Status:** the code is complete for version 1. The wording, the task lists and some product decisions are
-> waiting for a review by a mental-health professional before real users are invited. Everything that may
-> change after that review lives in one place in the code (`TEXTS` and `GROUPS` in `app.js`, `TEXTS` in
-> `ladder.js`, `DEFAULT_STEPS` in `LadderService`).
+> **Status:** a mental-health professional reviewed the first version, and her answers are now in the app
+> (a first screen that says this isn't therapy, a fuller list of help lines, "not yet", "something else", kind words).
+> A second round of her review, on the new wording, is in progress. Everything that may still change lives in
+> one place in the code (`TEXTS`, `GROUPS` and `STUCK` in `app.js`, `TEXTS` in `ladder.js`, `DEFAULT_STEPS` in `LadderService`).
 
 ---
 
 ## What it does
 
+**Clear from the first screen**
+- Before entering, once on each phone: this is a place for small steps together, **not diagnosis and not therapy**,
+  open 24/7, and usable even when no neighbors are around. After that, a quiet line under the building says it again.
+
 **Quiet presence**
 - Press **"אני כאן"** ("I'm here") and your window lights up. The server gives you a random window of your own;
   everyone sees the same building, and only your phone knows which window is yours (it has a light frame).
-- Pick a small task (drink a glass of water, open a window, step out to the balcony...) and see how many
-  neighbors are doing something small at the same moment. Press **"עשיתי"** ("done") and your window glows
-  for a moment for everyone.
+- Pick a small task (drink a glass of water, open a window, step out to the balcony...), or write your own
+  in one short line ("something else", in every group). Press **"עשיתי"** ("done"): a few warm words
+  ("הצלחת!", "וואו!") and your window glows for a moment for everyone.
+- The app doesn't say how many others are busy right now: the professional review pointed out that it invites comparing.
 - The server never learns which task you picked, only that you're doing *something*. A task that isn't marked
   done disappears quietly after 30 minutes: no failure, nothing stored.
-- People with a ladder get a fifth group, **"הסולם שלי"**: their own steps as tasks. Doing one together with the
+- **"עוד לא עשיתי" ("not yet")** opens a short conversation written in advance: *"What makes it hard right now?"*
+  Each answer ("it looks too big", "I have no strength", "I'm afraid of what will happen"...) gets its own reply
+  and next steps: try again, an easier task, or just stay. "It's very hard, not only the task" leads straight to
+  the help page. No free text and no AI: every reply can be checked by a professional, and nothing leaves the phone.
+- **Kind words.** When a neighbor's window glows, you can send them one of four fixed words ("כל הכבוד!", "וואו!"...).
+  Only they see it, at most once from each neighbor for each finish, and only within 2 minutes.
+  Nobody is ever told how many kind words they didn't get.
+- People with a ladder get another group, **"הסולם שלי"**: their own steps as tasks. Doing one together with the
   neighbors also marks it on the ladder. The presence channel still hears only "start": the step never leaves the phone that way.
 
 **A ladder out ("סולם החוצה")**
 - A personal ladder of small steps, from inside the room to sitting in a café. Add your own steps, edit,
   reorder or delete them, and mark a step as done.
 - A reached step stays reached: a hard day doesn't take it away.
+- The page starts by explaining what the ladder is for, before asking anyone to sign up.
 - Needs an account only to keep the ladder. Everything you write is encrypted before it's stored.
 - Steps are marked on the ladder only by the person, from the ladder or from its own group: the app doesn't
   guess that "open a window" was the step "open the shutter". Whether to offer that is a question for the professional review.
 
 **Help, always**
-- "צריך לדבר עם מישהו עכשיו?" on every screen opens a page with real help lines (emergency numbers, ERAN, SAHAR),
-  numbers that dial on tap. It works without signing in, **and without internet**: the app keeps it on the phone.
+- **"קשה מאוד עכשיו? כאן יש עזרה"** is a button fixed at the bottom of every screen. It opens a page of help lines:
+  emergency numbers, ERAN, SAHAR, NATAL, the sexual-assault crisis lines and more, numbers that dial on tap.
+  It works without signing in, **and without internet**: the app keeps it on the phone.
 
 ## Privacy and security
 
@@ -78,6 +92,8 @@ The guiding rule: whatever isn't collected can't leak.
 - **No ghost windows.** A phone that sleeps or loses signal often disappears without closing its connection.
   The page sends a small `ping` every 25 seconds; a page silent for 90 seconds is let go and its window goes dark
   for everyone. When the phone wakes, the page reconnects at once and lights its window again (and its task, if it was doing one).
+- **Leaving says goodbye.** Going to the ladder or the help page closes the connection properly, so the window
+  goes dark at once instead of looking like a second neighbor for a minute and a half.
 - **No glow storms.** A window glows at most once a minute, however many times someone presses "done".
   Picking another task while already busy changes nothing anyone can see, so it sends nothing.
 - **No fake crowds.** At most 10 lit windows and 20 open pages from one address. Not lower on purpose:
@@ -91,6 +107,9 @@ The guiding rule: whatever isn't collected can't leak.
   (`wake.yml`) visits it every 10 minutes from 17:00 to 01:00 Israel time, when people are most likely to come.
   Not around the clock, because the free hours are shared with my other projects.
 - **The help page works offline**, from the copy the service worker keeps on the phone.
+- **Updates reach everyone.** The service worker always asks the server first (`cache: "no-cache"`), and the server
+  tells browsers to check before reusing their copy. Without this, a browser once served an old page with a new
+  script after an update, and the page stopped working until a hard refresh.
 
 ## Accessibility and calm
 
@@ -108,7 +127,7 @@ The guiding rule: whatever isn't collected can't leak.
 | Framework | Spring Boot 4.2 (Web MVC, WebSocket, Data JPA, Validation, Scheduling) |
 | Database | PostgreSQL 17 (Neon), Flyway migrations, Hibernate schema validation |
 | Security | AES-256-GCM (`javax.crypto`), BCrypt (Spring Security Crypto), SHA-256 hashed tokens |
-| Real-time | Raw WebSocket with a tiny protocol (`here`, `start`, `done`) |
+| Real-time | Raw WebSocket with a tiny protocol (`here`, `start`, `done`, `cheer`, `ping`) |
 | Client | Plain HTML, CSS and JavaScript; an installable web app (manifest + service worker) |
 | Tests | JUnit, Mockito, Testcontainers (a real PostgreSQL) |
 | CI/CD | GitHub Actions (tests on every push, a scheduled wake-up), Docker (multi-stage, non-root), Render |
@@ -139,7 +158,7 @@ so the database only ever sees bytes.
 
 | Method | Path | Description |
 |---|---|---|
-| `WS` | `/ws/presence` | Send `here`, `start`, `done`, and `ping` every 25 s. Receive `presence` (count, busy, lit windows), `you` (your window), `done` (a window to glow), `tooMany` (too many windows from this address). |
+| `WS` | `/ws/presence` | Send `here`, `start`, `done`, `cheer SEAT KIND` (a kind word, by its number in a fixed list), and `ping` every 25 s. Receive `presence` (count, busy, lit windows), `you` (your window), `done` (a window to glow), `cheer` (a kind word for you), `tooMany` (too many windows from this address). |
 | `POST` | `/api/account/register` | `{"username","password"}` → `201 {"username","token"}`; `400`, `409` name taken, `429` |
 | `POST` | `/api/account/login` | `{"username","password"}` → `{"username","token"}`; `401`, `429` |
 | `GET` | `/api/account/me` | → `{"username"}`; `401` |
@@ -174,10 +193,12 @@ Then `./gradlew bootRun` and open http://localhost:8080. Flyway creates the tabl
 
 ## Tests
 
-`./gradlew test` (Docker must be running): 79 tests, run by GitHub Actions on every push.
+`./gradlew test` (Docker must be running): 87 tests, run by GitHub Actions on every push.
 
 - **Presence:** windows, tasks, the 30-minute timeout (with a clock the test moves forward), who hears what,
-  silent pages let go after 90 seconds, pings keeping a page alive, one glow a minute, the per-address limits.
+  silent pages let go after 90 seconds, pings keeping a page alive, one glow a minute, the per-address limits,
+  and kind words: only to someone who just finished, only they hear it, once per neighbor per finish,
+  never to yourself, and nothing outside the fixed list.
 - **Accounts:** unique names regardless of case, Hebrew names, hashes only, the same answer for unknown names and
   wrong passwords, expired tokens, deleting everything.
 - **Ladder:** the default ladder, editing and reordering, nobody touching someone else's steps, limits, and
@@ -197,3 +218,4 @@ Database tests run against a real, temporary PostgreSQL in Docker (Testcontainer
 - The sign-in token is kept in the browser's local storage, which suits an app without user-generated HTML;
   a version with more users would move it to an `HttpOnly` cookie.
 - The help lines and their hours were checked in November 2026 and must be checked again before every release.
+  The health funds' mental-health lines aren't listed by number yet: sources disagree, so the page points to each fund's own site.
