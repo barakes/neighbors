@@ -104,7 +104,7 @@ The guiding rule: whatever isn't collected can't leak.
 
 - **The server doesn't sleep in the evening.** The free plan puts it to sleep after 15 minutes without visitors,
   and waking takes up to a minute: too long for someone opening the app on a hard evening. A scheduled GitHub Action
-  (`wake.yml`) visits it every 10 minutes from 17:00 to 01:00 Israel time, when people are most likely to come.
+  (`wake.yml`) visits it every 10 minutes from 16:00 to 00:00 Israel time (winter), when people are most likely to come.
   Not around the clock, because the free hours are shared with my other projects.
 - **The help page works offline**, from the copy the service worker keeps on the phone.
 - **Updates reach everyone.** The service worker always asks the server first (`cache: "no-cache"`), and the server
