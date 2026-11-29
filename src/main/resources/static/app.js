@@ -6,18 +6,28 @@
 // "שכנים – מה אני מבקש לבדוק"). Change them here only; nothing else in the code holds text.
 // ---------------------------------------------------------------------------------------------
 const TEXTS = {
+    // The first screen, once on each phone (question 4).
+    introTitle: "ברוכים הבאים ל\"שכנים\"",
+    introText: [
+        "כאן עושים צעדים קטנים ביחד, בלי לדבר עם אף אחד.",
+        "\"שכנים\" היא לא אבחון ולא טיפול. היא עוד כלי שיכול לעזור להתמודד ביום־יום, וגם לצד טיפול, אם יש.",
+        "האפליקציה פתוחה תמיד, 24 שעות ביממה. אפשר להשתמש בה גם כשאין שכנים מחוברים.",
+        "אם קשה מאוד, יש קישור לעזרה בכל מסך.",
+    ],
+    introOk: "הבנתי, להיכנס",
+
     greetingBefore: "טוב שבאת",
     greetingAfter: "החלון שלך דלוק",
     connecting: "מתחבר...",
     reconnecting: "מתחבר מחדש...",
 
     // Before pressing "I'm here": how many are here.
-    nobodyYet: "עוד אין כאן אף אחד. החלון שלך יכול להיות הראשון.",
+    nobodyYet: "כרגע אין כאן עוד שכנים, ואפשר להיכנס בכל זאת. החלון שלך יכול להיות הראשון.",
     oneHere: "עכשיו ער כאן שכן אחד",
     manyHere: (n) => `עכשיו ערים כאן ${n} שכנים`,
 
     // After pressing: how many others are here with you.
-    firstWindow: "החלון שלך הראשון שדולק עכשיו",
+    firstWindow: "כרגע אין כאן עוד שכנים, ואפשר להמשיך בכל זאת. הצעד הזה בשבילך.",
     oneWithYou: "עוד שכן אחד ער איתך",
     manyWithYou: (n) => `עוד ${n} שכנים ערים איתך`,
 
@@ -29,15 +39,30 @@ const TEXTS = {
     justBeing: "גם רק להיות כאן נחשב.",
     groupTitle: (name) => `${name}: מה מתאים לך עכשיו?`,
     back: "חזרה",
+    otherGroup: "אחר",
+    otherGroupHint: "משימה משלך",
+    otherChoice: "אחר...",
+    customLabel: "משימה אחת, במשפט קצר. אף אחד אחר לא רואה אותה.",
+    customPlaceholder: "למשל: לנקות את הבית",
+    customStart: "להתחיל",
+    ladderLink: "הסולם שלי: הדרך שלי החוצה",
 
     doing: (task) => `עכשיו: ${task}`,
-    nobodyElseBusy: "השכנים כאן איתך, גם אם הם רק נמצאים.",
-    oneElseBusy: "עוד שכן אחד עושה משהו קטן ברגע זה",
-    manyElseBusy: (n) => `עוד ${n} שכנים עושים משהו קטן ברגע זה`,
+    // No line about how many others are busy (question 10): it invites comparing.
     doneButton: "עשיתי",
+    notYetButton: "עוד לא עשיתי",
     changeTask: "לבחור משהו אחר",
 
-    doneTitle: "גם זה נחשב.",
+    // "Not yet": a short conversation with answers written in advance. No free text, nothing leaves the phone.
+    stuckQuestion: "מה הכי מקשה עכשיו?",
+    tryAgain: "אני מנסה",
+    easierTask: "משימה קלה יותר",
+    justBeHere: "רק להיות כאן",
+    anotherWord: "עוד מילה טובה",
+    getHelp: "לעזרה מיידית",
+
+    // After "done", one of these in turn (questions 8 and 12).
+    doneTitles: ["יפה!", "הצלחת!", "כל הכבוד!", "איזה יופי שהתגברת!", "וואו!"],
     doneNote: "החלון שלך זוהר עכשיו אצל כל השכנים.",
     doneNoteLadder: "החלון שלך זוהר עכשיו אצל כל השכנים, והצעד סומן בסולם שלך.",
     again: "עוד משהו קטן?",
@@ -48,7 +73,7 @@ const TEXTS = {
     reachedMark: (text) => `✓ ${text}`,
 };
 
-// The draft list of small tasks (questions 5-8). Up to 6 in each group.
+// The draft list of small tasks (questions 5-8). Up to 6 in each group, and "something else" in each.
 const GROUPS = [
     { name: "גוף", hint: "מים, מקלחת, מתיחה",
       tasks: ["לשתות כוס מים", "להתקלח", "להתמתח שתי דקות", "לאכול משהו קטן", "להחליף בגדים", "לנשום עמוק חמש פעמים"] },
@@ -58,9 +83,53 @@ const GROUPS = [
       tasks: ["לצאת למרפסת", "לעמוד בכניסה לבניין", "לבדוק את תיבת הדואר", "ללכת עד הפינה", "לקנות דבר אחד במכולת", "לשבת על ספסל"] },
     { name: "קשר", hint: "הודעה, שיחה",
       tasks: ["לענות להודעה אחת", "לשלוח \"מה נשמע\" למישהו", "להתקשר לבן משפחה", "לכתוב לחבר ותיק", "לשלוח תמונה למישהו"] },
+    // Only the person's own task.
+    { name: TEXTS.otherGroup, hint: TEXTS.otherGroupHint, tasks: [], custom: true },
+];
+
+// "Not yet" (waiting for the professional's review). Each answer has its own reply and next steps.
+// The next steps: "try" back to the task, "easier" another task, "be" just stay here,
+// "more" another kind word, "help" the help page.
+const STUCK = [
+    { answer: "זה נראה גדול מדי",
+      reply: "צעד גדול אפשר לחלק לצעדים קטנים. מה החלק הכי קטן שאפשר לעשות עכשיו? אפשר להתחיל רק ממנו.",
+      next: ["try", "easier"] },
+    { answer: "אין לי כוח",
+      reply: "יש ימים כאלה, וזה בסדר. אפשר לבחור משימה קלה יותר, או פשוט להישאר כאן עם השכנים.",
+      next: ["easier", "be"] },
+    { answer: "יש לי חשש ממה שיקרה",
+      reply: "החשש מוכר, והוא לא אומר שמשהו רע יקרה. אפשר לנסות לרגע קצר, ולעצור מתי שרוצים. גם ניסיון קצר הוא צעד.",
+      next: ["try", "more"] },
+    { answer: "לא ברור לי מאיפה להתחיל",
+      reply: "אפשר להתחיל מהתנועה הראשונה: לקום, או רק להזיז את הרגליים. השאר יבוא אחר כך.",
+      next: ["try", "more"] },
+    { answer: "קשה לי להאמין שזה יעזור",
+      reply: "לא צריך להאמין כדי לנסות. אפשר לעשות את זה פעם אחת ולראות איך זה מרגיש.",
+      next: ["try", "easier"] },
+    { answer: "משהו אחר",
+      reply: null, // one of the kind words below
+      next: ["try", "more"] },
+    { answer: "קשה לי מאוד, לא רק המשימה",
+      reply: "תודה שסיפרת. כדאי לדבר עם מישהו עכשיו. יש אנשים שזמינים בכל שעה ויודעים לעזור.",
+      next: ["help"] },
+];
+
+// Kind words for "something else" and "another kind word", one at a time, in turn.
+const KIND_WORDS = [
+    "זה בסדר. אין שעון ואין לחץ.",
+    "כבר עשית משהו: נכנסת ובחרת משימה. זה לא מובן מאליו.",
+    "לפעמים הכי קשה זה רק להתחיל. מה הצעד הראשון, הכי קטן?",
+    "אפשר לעשות רק חלק. גם חצי זה צעד.",
+    "אם זה מרגיש כבד, אפשר לספור עד שלוש ולנסות.",
+    "אם היום זה לא הולך, אפשר לבחור משימה קלה יותר. זה לא כישלון.",
+    "גם אם עוד לא עשית, אפשר להמשיך כשמתאים לך.",
 ];
 
 const TOKEN_KEY = "neighbors.token"; // the same as in ladder.js
+const INTRO_KEY = "neighbors.introSeen";
+// "I'm here" is remembered while the app stays open, so coming back from the ladder or the help page
+// doesn't ask again.
+const HERE_KEY = "neighbors.here";
 const WINDOWS = 30;        // the same as SEATS on the server
 const GLOW_MS = 2500;
 const PING_MS = 25_000;    // the server lets go of a page silent for 90 seconds
@@ -68,7 +137,7 @@ const RECONNECT_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
 
-// What the screen shows. step: start, groups, tasks, doing or done.
+// What the screen shows. step: start, groups, tasks, doing, stuck, reply or done.
 const state = {
     step: "start",
     group: null,
@@ -79,9 +148,14 @@ const state = {
     mySeat: -1,   // the reader's window, once the server gave one
     ladder: [],   // the reader's own ladder steps, if they're signed in (stays on the phone)
     ladderStep: null, // the ladder step being done now, if the task came from the ladder
+    reply: null,  // on the reply panel: { text, next }
 };
 
+let kindWordIndex = 0;
+let doneTitleIndex = 0;
+
 let socket = null;
+let leaving = false; // the page is being left: don't reconnect
 let pingTimer = null;
 let reconnectTimer = null;
 
@@ -102,8 +176,25 @@ $("groups-question").textContent = TEXTS.groupsQuestion;
 $("just-being").textContent = TEXTS.justBeing;
 $("tasks-back").textContent = TEXTS.back;
 $("done-button").textContent = TEXTS.doneButton;
+$("not-yet-button").textContent = TEXTS.notYetButton;
 $("change-task").textContent = TEXTS.changeTask;
-$("done-title").textContent = TEXTS.doneTitle;
+$("stuck-question").textContent = TEXTS.stuckQuestion;
+$("stuck-back").textContent = TEXTS.back;
+
+STUCK.forEach((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "choice";
+    button.textContent = item.answer;
+    button.addEventListener("click", () => {
+        showReply(item.reply ?? nextKindWord(), item.next);
+    });
+    $("stuck-answers").append(button);
+});
+$("ladder-link").textContent = TEXTS.ladderLink;
+$("custom-label").textContent = TEXTS.customLabel;
+$("custom-task").placeholder = TEXTS.customPlaceholder;
+$("custom-start").textContent = TEXTS.customStart;
 $("done-note").textContent = TEXTS.doneNote;
 $("again-button").textContent = TEXTS.again;
 
@@ -168,6 +259,8 @@ function render() {
     $("groups-panel").hidden = state.step !== "groups";
     $("tasks-panel").hidden = state.step !== "tasks";
     $("doing-panel").hidden = state.step !== "doing";
+    $("stuck-panel").hidden = state.step !== "stuck";
+    $("reply-panel").hidden = state.step !== "reply";
     $("done-panel").hidden = state.step !== "done";
 
     if (state.step === "groups") {
@@ -184,18 +277,89 @@ function render() {
         $("done-note").textContent = state.ladderStep ? TEXTS.doneNoteLadder : TEXTS.doneNote;
     }
     if (state.step === "doing") {
-        const othersBusy = Math.max(state.busy - 1, 0);
         $("doing-line").textContent = TEXTS.doing(state.task);
-        $("others-line").textContent = othersBusy === 0 ? TEXTS.nobodyElseBusy
-            : othersBusy === 1 ? TEXTS.oneElseBusy
-            : TEXTS.manyElseBusy(othersBusy);
     }
+}
+
+// --- "Not yet" -----------------------------------------------------------------------------------
+
+function nextKindWord() {
+    const word = KIND_WORDS[kindWordIndex % KIND_WORDS.length];
+    kindWordIndex++;
+    return word;
+}
+
+function showReply(text, next) {
+    state.reply = { text, next };
+    state.step = "reply";
+    render();
+    renderReply();
+    $("reply-text").focus();
+}
+
+function renderReply() {
+    $("reply-text").textContent = state.reply.text;
+    const actions = $("reply-actions");
+    actions.replaceChildren();
+    state.reply.next.forEach((kind, i) => {
+        if (kind === "help") {
+            const link = document.createElement("a");
+            link.className = "here-button smaller link-button";
+            link.href = "help.html";
+            link.textContent = TEXTS.getHelp;
+            actions.append(link);
+            return;
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        // The first next step is the main one; the second is quieter.
+        button.className = i === 0 ? "here-button smaller" : "secondary-button";
+        button.textContent = { try: TEXTS.tryAgain, easier: TEXTS.easierTask, be: TEXTS.justBeHere, more: TEXTS.anotherWord }[kind];
+        button.addEventListener("click", () => replyAction(kind));
+        actions.append(button);
+    });
+}
+
+function replyAction(kind) {
+    if (kind === "try") {
+        // Back to the same task. No clock and no pressure.
+        state.step = "doing";
+        render();
+    } else if (kind === "more") {
+        showReply(nextKindWord(), ["try", "more"]);
+    } else {
+        // "easier" and "be": the task is let go; the window stays lit.
+        state.step = "groups";
+        state.ladderStep = null;
+        render();
+    }
+}
+
+function startTask(task, step) {
+    state.task = task;
+    state.ladderStep = step;
+    state.step = "doing";
+    // The server only hears "start": the task itself never leaves the phone.
+    send("start");
+    render();
+}
+
+function showCustomForm() {
+    $("custom-form").hidden = false;
+    $("custom-task").value = "";
+    $("custom-task").focus();
+    $("custom-form").scrollIntoView({ block: "center" });
 }
 
 function renderTasks() {
     $("group-title").textContent = TEXTS.groupTitle(state.group.name);
     const list = $("tasks");
     list.replaceChildren();
+    $("custom-form").hidden = true;
+    if (state.group.custom) {
+        showCustomForm();
+        return;
+    }
     // From the ladder: the person's own steps, bottom of the ladder first. Otherwise the group's tasks.
     const choices = state.group.ladder
         ? state.ladder.map((step) => ({ label: step.reached ? TEXTS.reachedMark(step.text) : step.text, task: step.text, step }))
@@ -205,16 +369,18 @@ function renderTasks() {
         button.type = "button";
         button.className = "choice";
         button.textContent = choice.label;
-        button.addEventListener("click", () => {
-            state.task = choice.task;
-            state.ladderStep = choice.step;
-            state.step = "doing";
-            // The server only hears "start": the step itself never leaves the phone this way.
-            send("start");
-            render();
-        });
+        button.addEventListener("click", () => startTask(choice.task, choice.step));
         list.append(button);
     });
+    // "Something else" in every group but the ladder (the ladder's steps are the person's own already).
+    if (!state.group.ladder) {
+        const other = document.createElement("button");
+        other.type = "button";
+        other.className = "choice";
+        other.textContent = TEXTS.otherChoice;
+        other.addEventListener("click", showCustomForm);
+        list.append(other);
+    }
 }
 
 // --- The ladder, for people who have one ----------------------------------------------------------
@@ -293,7 +459,7 @@ function connect() {
         if (state.step !== "start") {
             send("here");
         }
-        if (state.step === "doing") {
+        if (["doing", "stuck", "reply"].includes(state.step)) {
             send("start");
         }
     };
@@ -321,6 +487,9 @@ function connect() {
     // The window may change after reconnecting; the server gives a new one.
     socket.onclose = () => {
         clearInterval(pingTimer);
+        if (leaving) {
+            return;
+        }
         state.mySeat = -1;
         $("count").textContent = TEXTS.reconnecting;
         if (!reconnectTimer) {
@@ -328,6 +497,25 @@ function connect() {
         }
     };
 }
+
+// Going to the ladder or the help page: say goodbye properly, so the server turns this window off at once.
+// Without it the old connection could stay a little while, and the reader would see a second window
+// that is really their own.
+window.addEventListener("pagehide", () => {
+    leaving = true;
+    clearInterval(pingTimer);
+    if (socket) {
+        socket.close();
+    }
+});
+
+// Back with the browser's "back" button, from a page the browser kept: connect again.
+window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+        leaving = false;
+        connect();
+    }
+});
 
 // Back to the app after the phone slept: reconnect right away instead of waiting.
 document.addEventListener("visibilitychange", () => {
@@ -342,8 +530,19 @@ document.addEventListener("visibilitychange", () => {
 $("here-button").addEventListener("click", () => {
     state.step = "groups";
     send("here");
+    remember(HERE_KEY);
     render();
     loadLadder();
+});
+
+$("custom-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const task = $("custom-task").value.trim();
+    if (task) {
+        startTask(task, null);
+    } else {
+        $("custom-task").focus();
+    }
 });
 
 $("tasks-back").addEventListener("click", () => {
@@ -352,11 +551,24 @@ $("tasks-back").addEventListener("click", () => {
 });
 
 $("done-button").addEventListener("click", () => {
+    $("done-title").textContent = TEXTS.doneTitles[doneTitleIndex % TEXTS.doneTitles.length];
+    doneTitleIndex++;
     state.step = "done";
     send("done");
     if (state.ladderStep) {
         markLadderStepReached(state.ladderStep);
     }
+    render();
+});
+
+$("not-yet-button").addEventListener("click", () => {
+    state.step = "stuck";
+    render();
+    $("stuck-question").focus();
+});
+
+$("stuck-back").addEventListener("click", () => {
+    state.step = "doing";
     render();
 });
 
@@ -372,6 +584,53 @@ $("again-button").addEventListener("click", () => {
     render();
 });
 
-$("greeting").textContent = TEXTS.greetingBefore;
-$("count").textContent = TEXTS.connecting;
-connect();
+// --- Starting ------------------------------------------------------------------------------------
+
+// Small notes kept on the phone. Private windows or blocked storage just mean they're forgotten.
+function remember(key, storage = sessionStorage) {
+    try {
+        storage.setItem(key, "1");
+    } catch {
+        // Not kept: nothing breaks, the question is only asked again.
+    }
+}
+
+function remembered(key, storage = sessionStorage) {
+    try {
+        return storage.getItem(key) === "1";
+    } catch {
+        return false;
+    }
+}
+
+function startApp() {
+    $("intro").hidden = true;
+    $("app").hidden = false;
+    // Back from the ladder or the help page: still here, straight to the choices.
+    if (remembered(HERE_KEY)) {
+        state.step = "groups";
+        loadLadder();
+    }
+    $("greeting").textContent = TEXTS.greetingBefore;
+    $("count").textContent = TEXTS.connecting;
+    render();
+    connect();
+}
+
+$("intro-title").textContent = TEXTS.introTitle;
+TEXTS.introText.forEach((line) => {
+    const p = document.createElement("p");
+    p.textContent = line;
+    $("intro-text").append(p);
+});
+$("intro-ok").textContent = TEXTS.introOk;
+$("intro-ok").addEventListener("click", () => {
+    remember(INTRO_KEY, localStorage);
+    startApp();
+});
+
+if (remembered(INTRO_KEY, localStorage)) {
+    startApp();
+} else {
+    $("intro").hidden = false;
+}

@@ -16,6 +16,12 @@
 <main class="screen ladder-screen">
 
     <h1 id="title"></h1>
+
+    <!-- What the ladder is for: shown before signing in too, so the reason for an account is clear. -->
+    <section class="explain" id="explain">
+        <p class="explain-title" id="explain-title"></p>
+    </section>
+
     <p class="message" id="message" role="status" aria-live="polite"></p>
 
     <!-- Signing in or up: only a username and a password -->
@@ -33,7 +39,6 @@
 
     <!-- The ladder -->
     <section class="panel" id="ladder-panel" hidden>
-        <p id="ladder-intro"></p>
         <ol class="steps" id="steps"></ol>
 
         <form class="form" id="add-form" hidden>
@@ -61,7 +66,7 @@
     </section>
 
     <a class="back" href="/">חזרה לבניין</a>
-    <a class="help" href="help.html">צריך לדבר עם מישהו עכשיו?</a>
+<a class="help-bar" href="help.html">קשה מאוד עכשיו? כאן יש עזרה</a>
 
 </main>
 <script src="ladder.js"></script>

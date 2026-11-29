@@ -16,11 +16,18 @@ const TEXTS = {
     toSignUp: "אין לי חשבון עדיין",
     toSignIn: "כבר יש לי חשבון",
 
-    ladderIntro: "צעדים קטנים, מבפנים החוצה. עולים כשמרגישים מוכנים, ואפשר תמיד לחזור צעד אחורה.",
+    // What the ladder is for (the professional asked for a clear explanation).
+    explainTitle: "מה זה הסולם?",
+    explain: [
+        "הסולם הוא הדרך האישית שלך החוצה מהבית, צעד אחרי צעד: מהחדר, דרך הבית, ועד המקומות שבחוץ.",
+        "כל שלב הוא משהו שתרצה להגיע אליו. כשהצלחת, מסמנים \"עשיתי\".",
+        "שלב שסומן נשאר מסומן תמיד, כי זו עובדה שהצלחת, גם אם היום קשה יותר.",
+        "אפשר לשנות את השלבים, להוסיף ולמחוק, לפי מה שנכון לך. אף אחד אחר לא רואה אותם.",
+    ],
     stepDone: "עשיתי",
     stepReached: "✓ נעשה",
     stepNumber: (n) => `שלב ${n}`,
-    countsToo: "גם זה נחשב.",
+    countsToo: "כל הכבוד!",
     edit: "לשנות את הסולם",
     finishEdit: "סיום",
     up: "למעלה",
@@ -329,7 +336,12 @@ async function deleteAccount() {
 $("why-account").textContent = TEXTS.whyAccount;
 $("username-label").textContent = TEXTS.usernameLabel;
 $("password-label").textContent = TEXTS.passwordLabel;
-$("ladder-intro").textContent = TEXTS.ladderIntro;
+$("explain-title").textContent = TEXTS.explainTitle;
+TEXTS.explain.forEach((line) => {
+    const p = document.createElement("p");
+    p.textContent = line;
+    $("explain").append(p);
+});
 $("new-step-label").textContent = TEXTS.newStepLabel;
 $("add-button").textContent = TEXTS.add;
 $("logout").textContent = TEXTS.logout;

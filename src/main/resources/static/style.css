@@ -26,6 +26,11 @@ html, body {
     height: 100%;
 }
 
+/* A long page scrolls past the gradient: the night continues below it. */
+html {
+    background: var(--night-bottom);
+}
+
 body {
     background: linear-gradient(var(--night-top), var(--night-bottom));
     color: var(--text);
@@ -196,6 +201,32 @@ body {
     font-size: 20px;
 }
 
+/* A link that looks like the main button (the way to the help page). */
+.link-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+/* "Not yet": the answers are whole sentences, so one per line. */
+.choices.single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.reply {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.reply-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
 .secondary-button {
     align-self: center;
     height: 48px;
@@ -241,6 +272,78 @@ body {
     color: var(--text-soft);
 }
 
+/* Room under the last thing on the page, so the help bar never covers it. */
+.screen {
+    padding-bottom: 88px;
+}
+
+/* The way to help: on every screen, always in sight at the bottom, and clearly a button. */
+.help-bar {
+    position: sticky;
+    bottom: 12px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 8px 16px;
+    margin-top: auto;
+    border: 2px solid var(--link);
+    border-radius: 26px;
+    background: var(--night-top);
+    color: var(--text);
+    font-size: 17px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+}
+
+.help-bar:focus-visible {
+    outline: 3px solid var(--text);
+    outline-offset: 3px;
+}
+
+/* The first screen: what the app is and isn't. */
+.intro-text {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.intro-text p {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.6;
+}
+
+/* "Something else": one short line of the person's own. */
+.custom-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.custom-form label {
+    font-size: 15px;
+    color: var(--text-soft);
+}
+
+.custom-field {
+    min-height: 52px;
+    padding: 0 14px;
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 17px;
+}
+
+.custom-field:focus {
+    outline: 3px solid var(--text);
+    outline-offset: 2px;
+}
+
 .help {
     align-self: center;
     display: flex;
@@ -254,7 +357,9 @@ body {
 .secondary-button:focus-visible,
 .back-button:focus-visible,
 .choice:focus-visible,
-.help:focus-visible {
+.help:focus-visible,
+.question:focus-visible,
+.reply:focus-visible {
     outline: 3px solid var(--text);
     outline-offset: 3px;
 }
