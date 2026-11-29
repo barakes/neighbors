@@ -17,15 +17,16 @@ import io.github.barakes.neighbors.limits.TooManyAttemptsException;
 
 /**
  * No account needed: a reminder belongs to a phone, not to a person.
- * GET  /api/reminders/options  -> {"publicKey","minutes":[...],"fromUtc","untilUtc"}
- * POST /api/reminders          {"endpoint","p256dh","auth","minutes"} -> 201; 400; 429 too many from one address
+ * GET  /api/reminders/options  -> {"publicKey","minutes":[...],"times":[...],"fromUtc","untilUtc"}
+ * POST /api/reminders          {"endpoint","p256dh","auth","minutes"} or {..., "at":"one of the times"}
+ *                              -> 201; 400; 429 too many from one address
  * POST /api/reminders/cancel   {"endpoint"} -> 204
  */
 @RestController
 @RequestMapping("/api/reminders")
 public class ReminderController {
 
-    public record ReminderRequest(String endpoint, String p256dh, String auth, Integer minutes) {
+    public record ReminderRequest(String endpoint, String p256dh, String auth, Integer minutes, String at) {
     }
 
     public record CancelRequest(String endpoint) {
@@ -55,7 +56,7 @@ public class ReminderController {
             throw new TooManyAttemptsException();
         }
         reminderRequests.record(address);
-        service.schedule(request.endpoint(), request.p256dh(), request.auth(), request.minutes());
+        service.schedule(request.endpoint(), request.p256dh(), request.auth(), request.minutes(), request.at());
     }
 
     @PostMapping("/cancel")

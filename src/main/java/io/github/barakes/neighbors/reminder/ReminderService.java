@@ -6,11 +6,16 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +34,22 @@ public class ReminderService {
     /** "In 15 minutes", "in an hour", "in 3 hours". */
     public static final List<Integer> CHOICES = List.of(15, 60, 180);
 
+    /**
+     * "Today at...", in the people's own time zone: someone who picks a task in the morning can ask for the evening.
+     * Only the ones still ahead and inside the awake hours are offered.
+     */
+    public static final List<LocalTime> TIMES_OF_DAY =
+            List.of(LocalTime.of(16, 30), LocalTime.of(18, 0), LocalTime.of(20, 0), LocalTime.of(22, 0));
+
+    /**
+     * A time of day is offered only if the server has been awake for this long by then: the scheduled wake-up
+     * (GitHub Actions) sometimes starts a few minutes late.
+     */
+    static final Duration AWAKE_BEFORE = Duration.ofMinutes(30);
+
+    /** A time of day closer than this is not offered: "in 15 minutes" is there for that. */
+    static final Duration NOT_SOONER_THAN = Duration.ofMinutes(10);
+
     /** Later than this after its time, a reminder is dropped instead of sent. */
     static final Duration TOO_LATE = Duration.ofMinutes(15);
 
@@ -45,7 +66,8 @@ public class ReminderService {
     /** What the phone receives: only that it's a task reminder. The words are in sw.js, with the rest of the texts. */
     static final byte[] PAYLOAD = "{\"kind\":\"task\"}".getBytes(StandardCharsets.UTF_8);
 
-    public record Options(String publicKey, List<Integer> minutes, String fromUtc, String untilUtc) {
+    /** times: ISO instants ("2026-11-29T16:00:00Z"); the page shows them in the reader's own clock. */
+    public record Options(String publicKey, List<Integer> minutes, List<String> times, String fromUtc, String untilUtc) {
     }
 
     private final ReminderRepository reminders;
@@ -53,14 +75,17 @@ public class ReminderService {
     private final PushTransport transport;
     private final ReminderWindow window;
     private final Clock clock;
+    private final ZoneId zone;
 
     public ReminderService(ReminderRepository reminders, Vapid vapid, PushTransport transport,
-                           ReminderWindow window, Clock clock) {
+                           ReminderWindow window, Clock clock,
+                           @Value("${reminders.zone:Asia/Jerusalem}") String zone) {
         this.reminders = reminders;
         this.vapid = vapid;
         this.transport = transport;
         this.window = window;
         this.clock = clock;
+        this.zone = ZoneId.of(zone);
     }
 
     /** What the page may offer right now: the server's public key, and the choices whose time the server can keep. */
@@ -69,18 +94,51 @@ public class ReminderService {
         List<Integer> possible = CHOICES.stream()
                 .filter(minutes -> window.contains(now.plus(Duration.ofMinutes(minutes))))
                 .toList();
-        return new Options(vapid.publicKey(), possible, window.from(), window.until());
+        return new Options(vapid.publicKey(), possible,
+                timesOfDay(now).stream().map(Instant::toString).toList(), window.from(), window.until());
     }
 
-    /** One reminder per phone: asking again replaces the earlier one. */
-    @Transactional
+    /** Today's times of day that are still ahead, and that the server will have been awake for a while by. */
+    private List<Instant> timesOfDay(Instant now) {
+        LocalDate today = now.atZone(zone).toLocalDate();
+        return TIMES_OF_DAY.stream()
+                .map(time -> today.atTime(time).atZone(zone).toInstant())
+                .filter(time -> time.isAfter(now.plus(NOT_SOONER_THAN)))
+                .filter(time -> window.contains(time) && window.contains(time.minus(AWAKE_BEFORE)))
+                .toList();
+    }
+
     public void schedule(String endpoint, String p256dh, String auth, Integer minutes) {
+        schedule(endpoint, p256dh, auth, minutes, null);
+    }
+
+    /**
+     * One reminder per phone: asking again replaces the earlier one.
+     * Either minutes from now, or one of today's offered times ("at"), exactly as the options gave it.
+     */
+    @Transactional
+    public void schedule(String endpoint, String p256dh, String auth, Integer minutes, String at) {
         checkEndpoint(endpoint);
         checkKeys(p256dh, auth);
-        if (minutes == null || !CHOICES.contains(minutes)) {
-            throw new InvalidReminderException("Reminders are in 15, 60 or 180 minutes");
+        Instant now = clock.instant();
+        Instant due;
+        if (minutes != null) {
+            if (!CHOICES.contains(minutes)) {
+                throw new InvalidReminderException("Reminders are in 15, 60 or 180 minutes");
+            }
+            due = now.plus(Duration.ofMinutes(minutes));
+        } else if (at != null) {
+            try {
+                due = Instant.parse(at);
+            } catch (DateTimeParseException e) {
+                throw new InvalidReminderException("Not a time");
+            }
+            if (!timesOfDay(now).contains(due)) {
+                throw new InvalidReminderException("That time isn't one of today's offered times");
+            }
+        } else {
+            throw new InvalidReminderException("When?");
         }
-        Instant due = clock.instant().plus(Duration.ofMinutes(minutes));
         if (!window.contains(due)) {
             throw new InvalidReminderException("That time is outside the hours reminders can be sent");
         }

@@ -36,7 +36,8 @@ On a phone, "Add to home screen" installs it like an app.)*
   Each answer ("it looks too big", "I have no strength", "I'm afraid of what will happen"...) gets its own reply
   and next steps: try again, an easier task, or just stay. "It's very hard, not only the task" leads straight to
   the help page. No free text and no AI: every reply can be checked by a professional, and nothing leaves the phone.
-- **"תזכירו לי אחר כך" ("remind me later")**, only when the person asks: in 15 minutes, an hour or 3 hours, a
+- **"תזכירו לי אחר כך" ("remind me later")**, only when the person asks: in 15 minutes, an hour or 3 hours, or today at
+  16:30, 18:00, 20:00 or 22:00 (so a task picked in the morning can wait for the evening), a
   notification says *"As agreed, we're reminding you: the task you chose is waiting. And if now isn't a good time,
   that's fine too."* Opening it goes straight back to the task. Once, never again, and "done" cancels it.
   Never "you haven't been here for 3 days". No account needed: a reminder belongs to a phone, not to a person.
@@ -194,8 +195,8 @@ so the database only ever sees bytes.
 | `DELETE` | `/api/ladder/{id}` | → `204` |
 | `POST` | `/api/ladder/{id}/reached` | → the step, reached for good |
 | `PUT` | `/api/ladder/order` | `{"ids":[...]}`, every step exactly once → the ladder in its new order |
-| `GET` | `/api/reminders/options` | `{"publicKey","minutes":[...],"fromUtc","untilUtc"}`: the server's VAPID key and the choices it can keep now |
-| `POST` | `/api/reminders` | `{"endpoint","p256dh","auth","minutes"}` → `201`; `400` not a push service, bad keys or a time it can't keep; `429` |
+| `GET` | `/api/reminders/options` | `{"publicKey","minutes":[...],"times":[...],"fromUtc","untilUtc"}`: the server's VAPID key and the choices it can keep now |
+| `POST` | `/api/reminders` | `{"endpoint","p256dh","auth","minutes"}`, or `"at"`: one of the offered times → `201`; `400` not a push service, bad keys or a time it can't keep; `429` |
 | `POST` | `/api/reminders/cancel` | `{"endpoint"}` → `204` |
 
 Every `/api/ladder` and account call (except register and login) needs `Authorization: Bearer <token>`.
@@ -222,7 +223,7 @@ Then `./gradlew bootRun` and open http://localhost:8080. Flyway creates the tabl
 
 ## Tests
 
-`./gradlew test` (Docker must be running): 113 tests, run by GitHub Actions on every push.
+`./gradlew test` (Docker must be running): 118 tests, run by GitHub Actions on every push.
 
 - **Presence:** windows, tasks, the 30-minute timeout (with a clock the test moves forward), who hears what,
   silent pages let go after 90 seconds, pings keeping a page alive, one glow a minute, the per-address limits,
@@ -238,6 +239,8 @@ Then `./gradlew bootRun` and open http://localhost:8080. Flyway creates the tabl
 - **Reminders:** sent once when due and not before, replaced when asked again, cancelled by "done", dropped when
   the server woke too late, only real push services (no `http`, other hosts, look-alike hosts, user info or other ports),
   only the offered times and only in the awake hours, and one phone's broken keys don't stop the others.
+  "Today at..." is checked in winter and in summer time: a morning request for the evening is sent in the evening,
+  and a time the server would still be asleep for isn't offered.
 - **Limits:** the sliding window, separate addresses, the client address header (for HTTP and for WebSocket).
 - **The HTTP API end to end:** real requests through the controllers and the headers filter, checking the
   status codes: 401 without a token, 404 for someone else's step, 400 and 409 on sign-up, 429 after too many

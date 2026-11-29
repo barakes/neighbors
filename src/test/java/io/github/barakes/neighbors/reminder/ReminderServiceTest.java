@@ -86,7 +86,7 @@ class ReminderServiceTest {
     @BeforeEach
     void setUp() {
         reminders.deleteAll();
-        service = new ReminderService(reminders, vapid, pushService, ReminderWindow.always(), clock);
+        service = new ReminderService(reminders, vapid, pushService, ReminderWindow.always(), clock, "Asia/Jerusalem");
         KeyPair phoneKeys = WebPushCrypto.newKeyPair();
         p256dh = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(WebPushCrypto.encodePublic((ECPublicKey) phoneKeys.getPublic()));
@@ -174,7 +174,7 @@ class ReminderServiceTest {
 
     @Test
     void onlyTimesWhenTheServerIsAwake() {
-        service = new ReminderService(reminders, vapid, pushService, new ReminderWindow("14:00", "22:00"), clock);
+        service = new ReminderService(reminders, vapid, pushService, new ReminderWindow("14:00", "22:00"), clock, "Asia/Jerusalem");
         clock.now = Instant.parse("2030-01-10T21:30:00Z");
 
         assertEquals(List.of(15), service.options().minutes());
@@ -198,6 +198,65 @@ class ReminderServiceTest {
         service.sendDue();
         assertEquals(1, pushService.sent.size());
         assertEquals(URI.create(PHONE), pushService.sent.getFirst().endpoint());
+        assertEquals(0, reminders.count());
+    }
+
+    // --- "Today at..." ---
+
+    private ReminderService awakeFromFourInWinter() {
+        // 14:00-22:00 UTC: 16:00-00:00 in Israel in winter, 17:00-01:00 in summer.
+        return new ReminderService(reminders, vapid, pushService, new ReminderWindow("14:00", "22:00"), clock, "Asia/Jerusalem");
+    }
+
+    @Test
+    void inTheMorningTheEveningTimesAreOffered() {
+        service = awakeFromFourInWinter();
+        clock.now = Instant.parse("2030-01-10T09:45:00Z"); // 11:45 in Israel
+        ReminderService.Options options = service.options();
+        assertEquals(List.of(), options.minutes());
+        // 16:30, 18:00, 20:00 and 22:00 in Israel.
+        assertEquals(List.of("2030-01-10T14:30:00Z", "2030-01-10T16:00:00Z", "2030-01-10T18:00:00Z", "2030-01-10T20:00:00Z"),
+                options.times());
+    }
+
+    @Test
+    void onlyTimesStillAhead() {
+        service = awakeFromFourInWinter();
+        clock.now = Instant.parse("2030-01-10T16:10:00Z"); // 18:10 in Israel
+        assertEquals(List.of("2030-01-10T18:00:00Z", "2030-01-10T20:00:00Z"), service.options().times());
+    }
+
+    @Test
+    void inSummerATimeBeforeTheServerWakesIsntOffered() {
+        service = awakeFromFourInWinter();
+        clock.now = Instant.parse("2030-07-10T09:00:00Z"); // 12:00 in Israel, summer time
+        // 16:30 in Israel is 13:30 UTC: the server is still asleep then.
+        assertEquals(List.of("2030-07-10T15:00:00Z", "2030-07-10T17:00:00Z", "2030-07-10T19:00:00Z"), service.options().times());
+    }
+
+    @Test
+    void aMorningRequestForTheEveningIsSentInTheEvening() {
+        service = awakeFromFourInWinter();
+        clock.now = Instant.parse("2030-01-10T09:45:00Z");
+        service.schedule(PHONE, p256dh, auth, null, "2030-01-10T16:00:00Z");
+
+        clock.now = Instant.parse("2030-01-10T15:59:00Z");
+        service.sendDue();
+        assertEquals(0, pushService.sent.size());
+
+        clock.now = Instant.parse("2030-01-10T16:00:00Z");
+        service.sendDue();
+        assertEquals(1, pushService.sent.size());
+    }
+
+    @Test
+    void onlyTheOfferedTimesOfDay() {
+        service = awakeFromFourInWinter();
+        clock.now = Instant.parse("2030-01-10T09:45:00Z");
+        assertThrows(InvalidReminderException.class, () -> service.schedule(PHONE, p256dh, auth, null, "2030-01-10T16:05:00Z"));
+        assertThrows(InvalidReminderException.class, () -> service.schedule(PHONE, p256dh, auth, null, "2030-01-11T16:00:00Z"));
+        assertThrows(InvalidReminderException.class, () -> service.schedule(PHONE, p256dh, auth, null, "tonight"));
+        assertThrows(InvalidReminderException.class, () -> service.schedule(PHONE, p256dh, auth, null, null));
         assertEquals(0, reminders.count());
     }
 }

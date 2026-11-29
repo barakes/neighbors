@@ -52,3 +52,5 @@ reminders:
   # leave both empty, and any time is fine.
   awake-from-utc: ${REMINDERS_FROM_UTC:14:00}
   awake-until-utc: ${REMINDERS_UNTIL_UTC:22:00}
+  # The people's time zone, for "today at 18:00".
+  zone: Asia/Jerusalem

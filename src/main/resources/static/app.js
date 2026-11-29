@@ -61,6 +61,8 @@ const TEXTS = {
     remindChoice: { 15: "בעוד רבע שעה", 60: "בעוד שעה", 180: "בעוד שלוש שעות" },
     remindNote: "ההתראה לא תגיד מה המשימה. היא רק תזכיר שמשהו קטן מחכה לך.",
     remindSet: { 15: "נזכיר לך בעוד רבע שעה.", 60: "נזכיר לך בעוד שעה.", 180: "נזכיר לך בעוד שלוש שעות." },
+    remindAt: (time) => `היום ב־${time}`,
+    remindSetAt: (time) => `נזכיר לך היום ב־${time}.`,
     remindHours: (from, until) => `אפשר לקבל תזכורות בין ${from} ל־${until}. נשמח להזכיר לך אז.`,
     remindNoSupport: "בטלפון הזה אי אפשר לקבל תזכורות מהדפדפן. באייפון, צריך קודם להוסיף את \"שכנים\" למסך הבית.",
     remindBlocked: "ההתראות חסומות. אפשר לאפשר אותן בהגדרות של הטלפון או של הדפדפן.",
@@ -539,18 +541,26 @@ async function openRemind() {
         $("remind-note").textContent = TEXTS.remindFailed;
         return;
     }
-    if (options.minutes.length === 0) {
+    const times = options.times || [];
+    if (options.minutes.length === 0 && times.length === 0) {
         $("remind-note").textContent = TEXTS.remindHours(localTime(options.fromUtc), localTime(options.untilUtc));
         return;
     }
-    options.minutes.forEach((minutes) => {
+    const addChoice = (label, when) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "choice";
-        button.textContent = TEXTS.remindChoice[minutes];
-        button.addEventListener("click", () => askForReminder(minutes, options.publicKey));
+        button.textContent = label;
+        button.addEventListener("click", () => askForReminder(when, options.publicKey));
         choices.append(button);
-    });
+    };
+    options.minutes.forEach((minutes) => addChoice(TEXTS.remindChoice[minutes], { minutes }));
+    times.forEach((at) => addChoice(TEXTS.remindAt(clockTime(at)), { at }));
+}
+
+// An instant from the server ("2026-11-29T16:00:00Z") as the reader's own clock shows it.
+function clockTime(instant) {
+    return new Date(instant).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 function base64urlToBytes(text) {
@@ -558,7 +568,8 @@ function base64urlToBytes(text) {
     return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
-async function askForReminder(minutes, publicKey) {
+// when: { minutes } from now, or { at } one of today's times.
+async function askForReminder(when, publicKey) {
     try {
         // The phone asks the person here, only because they pressed a button for it.
         const permission = await Notification.requestPermission();
@@ -575,14 +586,14 @@ async function askForReminder(minutes, publicKey) {
         const response = await fetch("/api/reminders", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ endpoint: subscription.endpoint, p256dh: keys.p256dh, auth: keys.auth, minutes }),
+            body: JSON.stringify({ endpoint: subscription.endpoint, p256dh: keys.p256dh, auth: keys.auth, ...when }),
         });
         if (!response.ok) {
             throw new Error(`status ${response.status}`);
         }
-        saveReminder({ endpoint: subscription.endpoint, task: state.task, step: state.ladderStep,
-            dueAt: Date.now() + minutes * 60_000 });
-        $("remind-status").textContent = TEXTS.remindSet[minutes];
+        const dueAt = when.at ? Date.parse(when.at) : Date.now() + when.minutes * 60_000;
+        saveReminder({ endpoint: subscription.endpoint, task: state.task, step: state.ladderStep, dueAt });
+        $("remind-status").textContent = when.at ? TEXTS.remindSetAt(clockTime(when.at)) : TEXTS.remindSet[when.minutes];
         $("remind-status").hidden = false;
         state.step = "doing";
         render();
