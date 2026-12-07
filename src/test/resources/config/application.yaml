@@ -10,3 +10,7 @@ reminders:
   # In tests, any hour: the tests that check the hours make their own window.
   awake-from-utc: ""
   awake-until-utc: ""
+
+admin:
+  # A fixed admin password for tests only. Never used anywhere else.
+  token: test-admin-password-only-for-tests-0123456789

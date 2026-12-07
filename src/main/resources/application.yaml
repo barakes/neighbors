@@ -54,3 +54,8 @@ reminders:
   awake-until-utc: ${REMINDERS_UNTIL_UTC:22:00}
   # The people's time zone, for "today at 18:00".
   zone: Asia/Jerusalem
+
+admin:
+  # The developer's password for the admin page (suggestions and feedback). Only from the environment variable,
+  # at least 32 characters; without one, the admin page doesn't exist (404).
+  token: ${ADMIN_TOKEN:}

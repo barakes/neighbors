@@ -53,6 +53,16 @@ On a phone, "Add to home screen" installs it like an app.)*
 - Every day of the week at least once: "on the right way". Twice: "getting stronger". Three times: "it's becoming a habit".
   Nothing is said about a week that wasn't like that, and nothing here needs an account or leaves the phone.
 
+**Ideas and feedback, only when people choose to send them**
+- After a task someone wrote themselves, they can press **"offer this task to everyone"**. It's sent without a name
+  or anything about them; if it fits, the developer adds it to everyone's list in the code.
+- **"What do you think of שכנים?"**: how much it helps (1-5) and what's missing. The page says plainly that nobody
+  reads it right away and it isn't a professional, with a link to the help lines right beside the box.
+- The developer reads both on an admin page, with a password that exists only as an environment variable
+  (`ADMIN_TOKEN`, 32+ characters; without it the admin doesn't exist at all, every request is a 404). Wrong guesses
+  are limited, the comparison takes the same time whatever was typed, and what was handled is deleted.
+  Anything left is deleted after 180 days. No address is stored: it's used only, in memory, to limit sending.
+
 **A ladder out ("סולם החוצה")**, being replaced by "my successes" (the link on the home screen now goes there)
 - A personal ladder of small steps, from inside the room to sitting in a café. Add your own steps, edit,
   reorder or delete them, and mark a step as done.

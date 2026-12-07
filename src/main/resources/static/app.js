@@ -48,6 +48,12 @@ const TEXTS = {
     customPlaceholder: "למשל: לנקות את הבית",
     customStart: "להתחיל",
     successesLink: "ההצלחות שלי",
+    feedbackLink: "מה דעתך על \"שכנים\"?",
+    // A task the person wrote: they may offer it to everyone (second review). Only if they press, nothing about them.
+    suggest: "להציע את המשימה הזאת לכולם",
+    suggestNote: "המשימה תישלח בלי שם ובלי שום פרט עליך. אם היא תתאים, נוסיף אותה לכולם.",
+    suggestSent: "תודה! שלחנו את ההצעה.",
+    suggestFailed: "לא הצלחנו לשלוח עכשיו. אפשר לנסות שוב בעוד רגע.",
 
     doing: (task) => `עכשיו: ${task}`,
     // No line about how many others are busy (question 10): it invites comparing.
@@ -231,6 +237,9 @@ STUCK.forEach((item) => {
     $("stuck-answers").append(button);
 });
 $("successes-link").textContent = TEXTS.successesLink;
+$("feedback-link").textContent = TEXTS.feedbackLink;
+$("suggest-button").textContent = TEXTS.suggest;
+$("suggest-note").textContent = TEXTS.suggestNote;
 $("not-therapy").textContent = TEXTS.notTherapy;
 $("cheer-question").textContent = TEXTS.cheerQuestion;
 $("cheer-later").textContent = TEXTS.cheerLater;
@@ -387,8 +396,9 @@ function replyAction(kind) {
     }
 }
 
-function startTask(task, step) {
+function startTask(task, step, own = false) {
     state.task = task;
+    state.ownTask = own; // written by the person: they may offer it to everyone, after it's done
     state.ladderStep = step;
     state.step = "doing";
     // The server only hears "start": the task itself never leaves the phone.
@@ -831,7 +841,7 @@ $("custom-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const task = $("custom-task").value.trim();
     if (task) {
-        startTask(task, null);
+        startTask(task, null, true);
     } else {
         $("custom-task").focus();
     }
@@ -857,6 +867,10 @@ $("done-button").addEventListener("click", () => {
     send("done");
     // Counted on the phone only, for "my successes" (second review).
     Successes.record(state.group && !state.group.ladder ? state.group.name : "", state.task);
+    // A task of their own: offer to send it to everyone. Nothing is sent unless they press.
+    $("suggest").hidden = !state.ownTask;
+    $("suggest-button").disabled = false;
+    $("suggest-status").textContent = "";
     if (state.ladderStep) {
         markLadderStepReached(state.ladderStep);
     }
@@ -864,6 +878,24 @@ $("done-button").addEventListener("click", () => {
 });
 
 $("cheer-later").addEventListener("click", hideCheerOffer);
+
+$("suggest-button").addEventListener("click", async () => {
+    $("suggest-button").disabled = true;
+    try {
+        const response = await fetch("/api/suggestions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: state.task }),
+        });
+        if (!response.ok) {
+            throw new Error(`status ${response.status}`);
+        }
+        $("suggest-status").textContent = TEXTS.suggestSent;
+    } catch {
+        $("suggest-status").textContent = TEXTS.suggestFailed;
+        $("suggest-button").disabled = false;
+    }
+});
 
 $("not-yet-button").addEventListener("click", () => {
     hideCheerOffer();

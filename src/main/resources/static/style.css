@@ -446,3 +446,9 @@ body {
     outline: 3px solid var(--text);
     outline-offset: 2px;
 }
+
+/* "Back to the building", at the top of the side pages (successes, feedback). */
+.back-link {
+    align-self: flex-start;
+    color: var(--link);
+}

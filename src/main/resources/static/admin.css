@@ -1,0 +1,39 @@
+.admin-screen {
+    gap: 12px;
+}
+
+#login {
+    display: grid;
+    gap: 8px;
+    max-width: 360px;
+}
+
+#login input {
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 2px solid var(--card-border);
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+}
+
+.items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.items li {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 12px 14px;
+}
+
+.items .text {
+    margin: 0 0 4px;
+    white-space: pre-wrap;
+}

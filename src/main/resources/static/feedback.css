@@ -1,0 +1,66 @@
+/* Feedback: a few choices and a box for words. Quiet, like the rest. */
+
+.feedback-screen {
+    gap: 14px;
+}
+
+.feedback-screen form {
+    display: grid;
+    gap: 12px;
+}
+
+.rating {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.rating legend {
+    font-size: 1.1rem;
+    margin-bottom: 10px;
+}
+
+.rating-choices {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.rating-choices .choice {
+    min-height: 52px;
+    padding: 6px 4px;
+    font-size: 0.95rem;
+}
+
+/* The chosen one: a frame and a mark, not only a colour. */
+.rating-choices .choice[aria-pressed="true"] {
+    border: 3px solid var(--window-mine);
+    font-weight: 700;
+}
+
+.feedback-screen textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 2px solid var(--card-border);
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    resize: vertical;
+}
+
+.feedback-screen textarea:focus-visible {
+    outline: 3px solid var(--text);
+    outline-offset: 2px;
+}
+
+.warning {
+    color: var(--text);
+}
+
+.help-inline {
+    color: var(--link);
+    font-weight: 700;
+}

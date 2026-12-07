@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>שכנים – מנהל</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<!--
+    For the developer: suggested tasks and feedback. The password is asked every time and kept only while
+    this tab is open (sessionStorage), never in a file. Everything shown is text people wrote: always textContent.
+-->
+<main class="screen admin-screen">
+    <h1>שכנים – הצעות ומשוב</h1>
+    <form id="login">
+        <label for="token">סיסמת מנהל</label>
+        <input type="password" id="token" autocomplete="current-password">
+        <button type="submit" class="choice">כניסה</button>
+        <p class="note" id="login-status" role="status"></p>
+    </form>
+    <section id="inbox" hidden>
+        <h2>משימות שהוצעו לכולם</h2>
+        <p class="note">משימה טובה מוסיפים לכולם בקוד (GROUPS ב־app.js), ואז מוחקים אותה מכאן.</p>
+        <ul class="items" id="suggestions"></ul>
+        <h2>משוב</h2>
+        <p class="note" id="average"></p>
+        <ul class="items" id="feedback"></ul>
+    </section>
+</main>
+<script src="admin.js"></script>
+</body>
+</html>

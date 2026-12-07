@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0F1524">
+    <title>שכנים – מה דעתך?</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-180.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="feedback.css">
+</head>
+<body>
+<!--
+    Feedback (second review): how much the app helps, and what's missing. Sent only when the person presses "send",
+    with nothing about them. Nobody reads it right away, and it says so: whoever writes something hard here
+    is pointed to help that answers now.
+-->
+<main class="screen feedback-screen">
+    <a class="back-link" href="/" id="back-link"></a>
+    <h1 id="title"></h1>
+    <form id="form" novalidate>
+        <fieldset class="rating">
+            <legend id="rating-question"></legend>
+            <div class="rating-choices" id="rating-choices"></div>
+        </fieldset>
+        <label for="missing" id="missing-label"></label>
+        <textarea id="missing" rows="4" maxlength="500"></textarea>
+        <p class="note warning" id="not-read-now"></p>
+        <a class="help-inline" href="help.html" id="help-inline"></a>
+        <p class="note" id="private"></p>
+        <button type="submit" class="here-button" id="send"></button>
+        <p class="note" id="status" role="status" aria-live="polite"></p>
+    </form>
+    <a class="help-bar" href="help.html">קשה מאוד עכשיו? כאן יש עזרה</a>
+</main>
+<script src="feedback.js"></script>
+<script src="sw-register.js"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 // Most important: the help page opens even with no internet at all.
 //
 // Change VERSION whenever any of the files below change, so phones replace their old copy.
-const VERSION = "small-steps-v16";
+const VERSION = "small-steps-v17";
 
 const FILES = [
     "/",
@@ -18,6 +18,9 @@ const FILES = [
     "/successes.css",
     "/successes.js",
     "/successes-data.js",
+    "/feedback.html",
+    "/feedback.css",
+    "/feedback.js",
     "/sw-register.js",
     "/manifest.json",
     "/icons/icon-192.png",

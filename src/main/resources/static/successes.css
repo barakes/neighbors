@@ -4,11 +4,6 @@
     gap: 14px;
 }
 
-.back-link {
-    align-self: flex-start;
-    color: var(--link);
-}
-
 .empty {
     color: var(--text-soft);
     text-align: center;
