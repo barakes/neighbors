@@ -2,7 +2,7 @@
 // Most important: the help page opens even with no internet at all.
 //
 // Change VERSION whenever any of the files below change, so phones replace their old copy.
-const VERSION = "small-steps-v17";
+const VERSION = "small-steps-v18";
 
 const FILES = [
     "/",
@@ -28,9 +28,18 @@ const FILES = [
     "/icons/icon-180.png",
 ];
 
-// First visit: save every file.
+// First visit: save every file, and the replies' voice (its list is in voice/index.json), so it plays offline too.
 self.addEventListener("install", (event) => {
-    event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(FILES)));
+    event.waitUntil(caches.open(VERSION).then(async (cache) => {
+        await cache.addAll(FILES);
+        try {
+            const response = await fetch("/voice/index.json", { cache: "no-cache" });
+            const files = Object.values(await response.json()).map((file) => `/voice/${file}`);
+            await cache.addAll(["/voice/index.json", ...files]);
+        } catch {
+            // No voice yet: the app works without it, and the next version will try again.
+        }
+    }));
     self.skipWaiting();
 });
 

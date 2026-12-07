@@ -83,6 +83,8 @@ const TEXTS = {
     justBeHere: "רק להיות כאן",
     anotherWord: "עוד מילה טובה",
     getHelp: "לעזרה מיידית",
+    listen: "🔊 להקשיב",
+    stopListening: "⏹ לעצור",
 
     // After "done", one of these in turn (questions 8 and 12).
     doneTitles: ["יפה!", "הצלחת!", "כל הכבוד!", "איזה יופי שהתגברת!", "וואו!", "זה מעולה!", "להמשיך כך!"],
@@ -131,7 +133,7 @@ const STUCK = [
       reply: "יש ימים כאלה, וזה בסדר. אפשר לנוח רגע ולאגור כוח. בינתיים אפשר לדמיין שעושים את זה, לאט ובנחת, ולנסות כשמרגישים מוכנים.",
       next: ["be", "try"] },
     { answer: "יש לי חשש ממה שיקרה",
-      reply: "בוא ננסה להבין ממה החשש. מה הדבר הכי גרוע שיכול לקרות? כמה סביר שזה באמת יקרה? וגם אם זה יקרה, כמה גרוע זה יהיה באמת? עכשיו אפשר לדמיין שעושים את זה, ושזה עובר בסדר.",
+      reply: "אפשר לנסות להבין ממה החשש. מה הדבר הכי גרוע שיכול לקרות? כמה סביר שזה באמת יקרה? וגם אם זה יקרה, כמה גרוע זה יהיה באמת? עכשיו אפשר לדמיין שעושים את זה, ושזה עובר בסדר.",
       next: ["try", "more"] },
     { answer: "לא ברור לי מאיפה להתחיל",
       reply: "אפשר להתחיל מהתנועה הראשונה: לקום, או רק להזיז את הרגליים. אפשר לדמיין את התנועה הזאת, ואז את מה שבא אחריה.",
@@ -143,19 +145,21 @@ const STUCK = [
       reply: "אולי יש משהו אחר שמפחיד? אפשר לחשוב מה הדבר הכי גרוע שיכול לקרות: האם זה באמת כל כך גרוע? והאם זה באמת יכול לקרות?",
       next: ["try", "more"] },
     { answer: "קשה לי מאוד, לא רק המשימה",
-      reply: "תודה שסיפרת. כדאי לדבר עם מישהו עכשיו. יש אנשים שזמינים בכל שעה ויודעים לעזור.",
+      reply: "תודה על השיתוף. כדאי לדבר עם מישהו עכשיו. יש אנשים שזמינים בכל שעה ויודעים לעזור.",
       next: ["help"] },
 ];
 
-// Kind words for "something else" and "another kind word", one at a time, in turn.
+// Kind words for "another kind word", one at a time, in turn.
+// The replies and the kind words say nothing as "you" (male or female): without niqqud, words like
+// "עשית" or "לך" can be read either way, and the voice (tools/make-voice.mjs) once read some of them as female.
 const KIND_WORDS = [
     "זה בסדר. אין שעון ואין לחץ.",
-    "כבר עשית משהו: נכנסת ובחרת משימה. זה לא מובן מאליו.",
+    "כבר יש צעד ראשון: להיכנס ולבחור משימה. זה לא מובן מאליו.",
     "לפעמים הכי קשה זה רק להתחיל. מה הצעד הראשון, הכי קטן?",
     "אפשר לעשות רק חלק. גם חצי זה צעד.",
     "אם זה מרגיש כבד, אפשר לספור עד שלוש ולנסות.",
     "אם היום זה לא הולך, אפשר לבחור משימה קלה יותר. זה לא כישלון.",
-    "גם אם עוד לא עשית, אפשר להמשיך כשמתאים לך.",
+    "גם אם זה עוד לא קרה, אפשר להמשיך כשמתאים.",
 ];
 
 const TOKEN_KEY = "neighbors.token"; // the same as in ladder.js
@@ -290,6 +294,10 @@ const ladderGroupButton = groupButton({ name: TEXTS.ladderGroup, hint: TEXTS.lad
 // --- Showing the state ---------------------------------------------------------------------------
 
 function render() {
+    // Leaving the reply, by any way: its voice stops with it.
+    if (state.step !== "reply") {
+        stopVoice();
+    }
     const inside = state.step !== "start";
 
     // The building
@@ -350,6 +358,7 @@ function nextKindWord() {
 }
 
 function showReply(text, next) {
+    stopVoice();
     state.reply = { text, next };
     state.step = "reply";
     render();
@@ -357,8 +366,52 @@ function showReply(text, next) {
     $("reply-text").focus();
 }
 
+// The replies read aloud (tools/make-voice.mjs): which text has which file. Loaded once; without it, no "listen".
+let voiceFiles = {};
+fetch("/voice/index.json")
+    .then((response) => (response.ok ? response.json() : {}))
+    .then((files) => {
+        voiceFiles = files;
+        if (state.step === "reply") {
+            renderReply();
+        }
+    })
+    .catch(() => {
+        // No voice: the replies are there to read, as before.
+    });
+
+// One voice at a time, and only when the person presses: never by itself (someone may be among other people).
+const voice = new Audio();
+voice.addEventListener("ended", () => {
+    $("reply-listen").textContent = TEXTS.listen;
+});
+
+function stopVoice() {
+    voice.pause();
+    $("reply-listen").textContent = TEXTS.listen;
+}
+
+$("reply-listen").addEventListener("click", () => {
+    if (!voice.paused) {
+        stopVoice();
+        return;
+    }
+    const file = voiceFiles[state.reply?.text];
+    if (!file) {
+        return;
+    }
+    voice.src = `/voice/${file}`;
+    voice.play().then(() => {
+        $("reply-listen").textContent = TEXTS.stopListening;
+    }).catch(() => {
+        // Couldn't play (no connection and not kept yet): the words are on the screen.
+    });
+});
+
 function renderReply() {
     $("reply-text").textContent = state.reply.text;
+    stopVoice();
+    $("reply-listen").hidden = !voiceFiles[state.reply.text];
     const actions = $("reply-actions");
     actions.replaceChildren();
     state.reply.next.forEach((kind, i) => {
@@ -381,6 +434,7 @@ function renderReply() {
 }
 
 function replyAction(kind) {
+    stopVoice();
     if (kind === "try") {
         // Back to the same task. No clock and no pressure.
         state.step = "doing";

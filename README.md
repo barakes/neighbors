@@ -36,6 +36,10 @@ On a phone, "Add to home screen" installs it like an app.)*
   Each answer ("it looks too big", "I have no strength", "I'm afraid of what will happen"...) gets its own reply
   and next steps: try again, an easier task, or just stay. "It's very hard, not only the task" leads straight to
   the help page. No free text and no AI: every reply can be checked by a professional, and nothing leaves the phone.
+- **Every reply can be heard** ("🔊 להקשיב"), only when the person presses: never by itself, since someone may be
+  among other people. Recorded once in a calm voice (`tools/make-voice.mjs`, ElevenLabs, chosen among the free
+  voices with `tools/voice-samples.mjs`) and served with the site, so no outside service is involved while it's
+  used, and it plays offline. A reply whose wording changed has no voice until it's recorded again.
 - **"תזכירו לי אחר כך" ("remind me later")**, only when the person asks: in 15 minutes, an hour or 3 hours, or today at
   any time the person picks (so a task picked in the morning can wait for the evening), a
   notification says *"As agreed, we're reminding you: the task you chose is waiting. And if now isn't a good time,

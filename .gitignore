@@ -35,3 +35,6 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Voice samples (tools/voice-samples.mjs): for listening only ###
+voice-samples/
