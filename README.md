@@ -47,7 +47,13 @@ On a phone, "Add to home screen" installs it like an app.)*
 - People with a ladder get another group, **"הסולם שלי"**: their own steps as tasks. Doing one together with the
   neighbors also marks it on the ladder. The presence channel still hears only "start": the step never leaves the phone that way.
 
-**A ladder out ("סולם החוצה")**
+**My successes ("ההצלחות שלי")**
+- Every task marked "done" is counted, on the phone only: how many times each task was done in the last week,
+  and on which days. Not "I did it once", but how often it comes back (the professional's second review).
+- Every day of the week at least once: "on the right way". Twice: "getting stronger". Three times: "it's becoming a habit".
+  Nothing is said about a week that wasn't like that, and nothing here needs an account or leaves the phone.
+
+**A ladder out ("סולם החוצה")**, being replaced by "my successes" (the link on the home screen now goes there)
 - A personal ladder of small steps, from inside the room to sitting in a café. Add your own steps, edit,
   reorder or delete them, and mark a step as done.
 - A reached step stays reached: a hard day doesn't take it away.

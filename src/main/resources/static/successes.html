@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0F1524">
+    <title>שכנים – ההצלחות שלי</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-180.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="successes.css">
+</head>
+<body>
+<!--
+    "My successes", instead of the ladder (second review): not "I did it once", but how often a task comes back.
+    Every day at least once: on the right way. Twice: getting stronger. Three times: it's becoming a habit.
+    Nothing is said about a week that wasn't like that, and nothing here leaves the phone.
+-->
+<main class="screen successes-screen">
+    <a class="back-link" href="/" id="back-link"></a>
+    <h1 id="title"></h1>
+    <p class="note" id="intro"></p>
+    <div id="list"></div>
+    <p class="note" id="private"></p>
+    <a class="help-bar" href="help.html">קשה מאוד עכשיו? כאן יש עזרה</a>
+</main>
+<script src="successes-data.js"></script>
+<script src="successes.js"></script>
+<script src="sw-register.js"></script>
+</body>
+</html>

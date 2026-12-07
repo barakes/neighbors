@@ -47,7 +47,7 @@ const TEXTS = {
     customLabel: "משימה אחת, במשפט קצר. אף אחד אחר לא רואה אותה.",
     customPlaceholder: "למשל: לנקות את הבית",
     customStart: "להתחיל",
-    ladderLink: "הסולם שלי: הדרך שלי החוצה",
+    successesLink: "ההצלחות שלי",
 
     doing: (task) => `עכשיו: ${task}`,
     // No line about how many others are busy (question 10): it invites comparing.
@@ -230,7 +230,7 @@ STUCK.forEach((item) => {
     });
     $("stuck-answers").append(button);
 });
-$("ladder-link").textContent = TEXTS.ladderLink;
+$("successes-link").textContent = TEXTS.successesLink;
 $("not-therapy").textContent = TEXTS.notTherapy;
 $("cheer-question").textContent = TEXTS.cheerQuestion;
 $("cheer-later").textContent = TEXTS.cheerLater;
@@ -855,6 +855,8 @@ $("done-button").addEventListener("click", () => {
     doneTitleIndex++;
     state.step = "done";
     send("done");
+    // Counted on the phone only, for "my successes" (second review).
+    Successes.record(state.group && !state.group.ladder ? state.group.name : "", state.task);
     if (state.ladderStep) {
         markLadderStepReached(state.ladderStep);
     }
