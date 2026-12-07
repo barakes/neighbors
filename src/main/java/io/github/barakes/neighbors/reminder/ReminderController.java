@@ -17,8 +17,8 @@ import io.github.barakes.neighbors.limits.TooManyAttemptsException;
 
 /**
  * No account needed: a reminder belongs to a phone, not to a person.
- * GET  /api/reminders/options  -> {"publicKey","minutes":[...],"times":[...],"fromUtc","untilUtc"}
- * POST /api/reminders          {"endpoint","p256dh","auth","minutes"} or {..., "at":"one of the times"}
+ * GET  /api/reminders/options  -> {"publicKey","minutes":[...],"earliest","latest","fromUtc","untilUtc"}
+ * POST /api/reminders          {"endpoint","p256dh","auth","minutes"} or {..., "at":"a time today, earliest..latest"}
  *                              -> 201; 400; 429 too many from one address
  * POST /api/reminders/cancel   {"endpoint"} -> 204
  */

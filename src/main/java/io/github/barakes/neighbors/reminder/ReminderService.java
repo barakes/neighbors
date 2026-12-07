@@ -6,10 +6,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -35,13 +34,10 @@ public class ReminderService {
     public static final List<Integer> CHOICES = List.of(15, 60, 180);
 
     /**
-     * "Today at...", in the people's own time zone: someone who picks a task in the morning can ask for the evening.
-     * Only the ones still ahead and inside the awake hours are offered.
-     */
-    public static final List<LocalTime> TIMES_OF_DAY =
-            List.of(LocalTime.of(16, 30), LocalTime.of(18, 0), LocalTime.of(20, 0), LocalTime.of(22, 0));
-
-    /**
+     * "Today at...": any minute the person picks, in their own time zone (second review: the person decides when,
+     * not four fixed times). Someone who picks a task in the morning can ask for the evening. Only today, still
+     * ahead, and inside the awake hours.
+     *
      * A time of day is offered only if the server has been awake for this long by then: the scheduled wake-up
      * (GitHub Actions) sometimes starts a few minutes late.
      */
@@ -66,8 +62,11 @@ public class ReminderService {
     /** What the phone receives: only that it's a task reminder. The words are in sw.js, with the rest of the texts. */
     static final byte[] PAYLOAD = "{\"kind\":\"task\"}".getBytes(StandardCharsets.UTF_8);
 
-    /** times: ISO instants ("2026-11-29T16:00:00Z"); the page shows them in the reader's own clock. */
-    public record Options(String publicKey, List<Integer> minutes, List<String> times, String fromUtc, String untilUtc) {
+    /**
+     * earliest, latest: the first and last minute today that "today at..." can be (ISO instants, "2026-11-29T14:30:00Z"),
+     * or null when no time today is possible any more. The page shows them in the reader's own clock.
+     */
+    public record Options(String publicKey, List<Integer> minutes, String earliest, String latest, String fromUtc, String untilUtc) {
     }
 
     private final ReminderRepository reminders;
@@ -94,18 +93,44 @@ public class ReminderService {
         List<Integer> possible = CHOICES.stream()
                 .filter(minutes -> window.contains(now.plus(Duration.ofMinutes(minutes))))
                 .toList();
+        List<Instant> range = today(now);
         return new Options(vapid.publicKey(), possible,
-                timesOfDay(now).stream().map(Instant::toString).toList(), window.from(), window.until());
+                range.isEmpty() ? null : range.getFirst().toString(),
+                range.isEmpty() ? null : range.getLast().toString(),
+                window.from(), window.until());
     }
 
-    /** Today's times of day that are still ahead, and that the server will have been awake for a while by. */
-    private List<Instant> timesOfDay(Instant now) {
-        LocalDate today = now.atZone(zone).toLocalDate();
-        return TIMES_OF_DAY.stream()
-                .map(time -> today.atTime(time).atZone(zone).toInstant())
-                .filter(time -> time.isAfter(now.plus(NOT_SOONER_THAN)))
-                .filter(time -> window.contains(time) && window.contains(time.minus(AWAKE_BEFORE)))
-                .toList();
+    /** A time the server can keep: inside the awake hours, and awake for a while already by then. */
+    private boolean canKeep(Instant time) {
+        return window.contains(time) && window.contains(time.minus(AWAKE_BEFORE));
+    }
+
+    /** The soonest minute "today at..." may be: not sooner than NOT_SOONER_THAN from now, on a whole minute. */
+    private Instant soonest(Instant now) {
+        Instant t = now.plus(NOT_SOONER_THAN);
+        Instant whole = t.truncatedTo(ChronoUnit.MINUTES);
+        return whole.equals(t) ? whole : whole.plus(1, ChronoUnit.MINUTES);
+    }
+
+    /**
+     * The first and last minute today that "today at..." can be, or nothing. Minute by minute to the end of today:
+     * the first run of minutes the server can keep (with hours past midnight there could be two; the first is enough).
+     */
+    private List<Instant> today(Instant now) {
+        Instant midnight = now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant();
+        Instant first = null;
+        Instant last = null;
+        for (Instant t = soonest(now); t.isBefore(midnight); t = t.plus(1, ChronoUnit.MINUTES)) {
+            if (canKeep(t)) {
+                if (first == null) {
+                    first = t;
+                }
+                last = t;
+            } else if (first != null) {
+                break;
+            }
+        }
+        return first == null ? List.of() : List.of(first, last);
     }
 
     public void schedule(String endpoint, String p256dh, String auth, Integer minutes) {
@@ -114,7 +139,7 @@ public class ReminderService {
 
     /**
      * One reminder per phone: asking again replaces the earlier one.
-     * Either minutes from now, or one of today's offered times ("at"), exactly as the options gave it.
+     * Either minutes from now, or a time today ("at") that the person picked, on a whole minute.
      */
     @Transactional
     public void schedule(String endpoint, String p256dh, String auth, Integer minutes, String at) {
@@ -129,12 +154,18 @@ public class ReminderService {
             due = now.plus(Duration.ofMinutes(minutes));
         } else if (at != null) {
             try {
-                due = Instant.parse(at);
+                due = Instant.parse(at).truncatedTo(ChronoUnit.MINUTES);
             } catch (DateTimeParseException e) {
                 throw new InvalidReminderException("Not a time");
             }
-            if (!timesOfDay(now).contains(due)) {
-                throw new InvalidReminderException("That time isn't one of today's offered times");
+            if (!due.atZone(zone).toLocalDate().equals(now.atZone(zone).toLocalDate())) {
+                throw new InvalidReminderException("Reminders are for today");
+            }
+            if (due.isBefore(soonest(now))) {
+                throw new InvalidReminderException("That's too soon: in 15 minutes is there for that");
+            }
+            if (!canKeep(due)) {
+                throw new InvalidReminderException("That time is outside the hours reminders can be sent");
             }
         } else {
             throw new InvalidReminderException("When?");

@@ -37,11 +37,11 @@ On a phone, "Add to home screen" installs it like an app.)*
   and next steps: try again, an easier task, or just stay. "It's very hard, not only the task" leads straight to
   the help page. No free text and no AI: every reply can be checked by a professional, and nothing leaves the phone.
 - **"תזכירו לי אחר כך" ("remind me later")**, only when the person asks: in 15 minutes, an hour or 3 hours, or today at
-  16:30, 18:00, 20:00 or 22:00 (so a task picked in the morning can wait for the evening), a
+  any time the person picks (so a task picked in the morning can wait for the evening), a
   notification says *"As agreed, we're reminding you: the task you chose is waiting. And if now isn't a good time,
   that's fine too."* Opening it goes straight back to the task. Once, never again, and "done" cancels it.
   Never "you haven't been here for 3 days". No account needed: a reminder belongs to a phone, not to a person.
-- **Kind words.** When a neighbor's window glows, you can send them one of four fixed words ("כל הכבוד!", "וואו!"...).
+- **Kind words.** When a neighbor's window glows, you can send them one of six fixed words ("כל הכבוד!", "להמשיך כך!"...).
   Only they see it, at most once from each neighbor for each finish, and only within 2 minutes.
   Nobody is ever told how many kind words they didn't get.
 - People with a ladder get another group, **"הסולם שלי"**: their own steps as tasks. Doing one together with the

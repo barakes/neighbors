@@ -59,7 +59,7 @@ public class PresenceHandler extends TextWebSocketHandler {
     static final int MAX_PAGES_PER_ADDRESS = 20;
     static final Duration CHEER_WINDOW = Duration.ofMinutes(2);
     /** How many kind words the page's list holds. */
-    static final int CHEER_KINDS = 4;
+    static final int CHEER_KINDS = 6;
 
     private final Clock clock;
     private final ClientAddress clientAddress;

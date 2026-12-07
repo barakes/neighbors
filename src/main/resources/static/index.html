@@ -92,6 +92,14 @@
             <button type="button" class="back-button" id="remind-back"></button>
         </div>
         <div class="choices single" id="remind-choices"></div>
+        <form class="remind-at" id="remind-at" hidden>
+            <label for="remind-at-time" id="remind-at-label"></label>
+            <div class="remind-at-row">
+                <input type="time" id="remind-at-time" step="60" lang="he" required>
+                <button type="submit" class="choice" id="remind-at-button"></button>
+            </div>
+            <p class="note" id="remind-at-range"></p>
+        </form>
         <p class="note" id="remind-note"></p>
     </section>
 

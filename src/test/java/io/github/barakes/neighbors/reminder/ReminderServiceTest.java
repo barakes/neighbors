@@ -1,6 +1,7 @@
 package io.github.barakes.neighbors.reminder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -209,52 +210,62 @@ class ReminderServiceTest {
     }
 
     @Test
-    void inTheMorningTheEveningTimesAreOffered() {
+    void inTheMorningAnyTimeThisEveningCanBePicked() {
         service = awakeFromFourInWinter();
         clock.now = Instant.parse("2030-01-10T09:45:00Z"); // 11:45 in Israel
         ReminderService.Options options = service.options();
         assertEquals(List.of(), options.minutes());
-        // 16:30, 18:00, 20:00 and 22:00 in Israel.
-        assertEquals(List.of("2030-01-10T14:30:00Z", "2030-01-10T16:00:00Z", "2030-01-10T18:00:00Z", "2030-01-10T20:00:00Z"),
-                options.times());
+        // From 16:30 (awake for half an hour by then) to 23:59 in Israel.
+        assertEquals("2030-01-10T14:30:00Z", options.earliest());
+        assertEquals("2030-01-10T21:59:00Z", options.latest());
     }
 
     @Test
-    void onlyTimesStillAhead() {
+    void inTheEveningFromTenMinutesFromNow() {
         service = awakeFromFourInWinter();
-        clock.now = Instant.parse("2030-01-10T16:10:00Z"); // 18:10 in Israel
-        assertEquals(List.of("2030-01-10T18:00:00Z", "2030-01-10T20:00:00Z"), service.options().times());
+        clock.now = Instant.parse("2030-01-10T16:10:30Z"); // 18:10:30 in Israel
+        assertEquals("2030-01-10T16:21:00Z", service.options().earliest());
     }
 
     @Test
-    void inSummerATimeBeforeTheServerWakesIsntOffered() {
+    void inSummerFromHalfAnHourAfterTheServerWakes() {
         service = awakeFromFourInWinter();
         clock.now = Instant.parse("2030-07-10T09:00:00Z"); // 12:00 in Israel, summer time
-        // 16:30 in Israel is 13:30 UTC: the server is still asleep then.
-        assertEquals(List.of("2030-07-10T15:00:00Z", "2030-07-10T17:00:00Z", "2030-07-10T19:00:00Z"), service.options().times());
+        // The server wakes at 17:00 in Israel (14:00 UTC), and today ends at midnight in Israel (21:00 UTC).
+        assertEquals("2030-07-10T14:30:00Z", service.options().earliest());
+        assertEquals("2030-07-10T20:59:00Z", service.options().latest());
+    }
+
+    @Test
+    void lateAtNightThereIsNoTimeLeftToday() {
+        service = awakeFromFourInWinter();
+        clock.now = Instant.parse("2030-01-10T21:55:00Z"); // 23:55 in Israel
+        assertNull(service.options().earliest());
     }
 
     @Test
     void aMorningRequestForTheEveningIsSentInTheEvening() {
         service = awakeFromFourInWinter();
         clock.now = Instant.parse("2030-01-10T09:45:00Z");
-        service.schedule(PHONE, p256dh, auth, null, "2030-01-10T16:00:00Z");
+        service.schedule(PHONE, p256dh, auth, null, "2030-01-10T16:05:00Z"); // 18:05, any minute
 
-        clock.now = Instant.parse("2030-01-10T15:59:00Z");
+        clock.now = Instant.parse("2030-01-10T16:04:00Z");
         service.sendDue();
         assertEquals(0, pushService.sent.size());
 
-        clock.now = Instant.parse("2030-01-10T16:00:00Z");
+        clock.now = Instant.parse("2030-01-10T16:05:00Z");
         service.sendDue();
         assertEquals(1, pushService.sent.size());
     }
 
     @Test
-    void onlyTheOfferedTimesOfDay() {
+    void onlyTodayAndOnlyWhenTheServerCanKeepIt() {
         service = awakeFromFourInWinter();
         clock.now = Instant.parse("2030-01-10T09:45:00Z");
-        assertThrows(InvalidReminderException.class, () -> service.schedule(PHONE, p256dh, auth, null, "2030-01-10T16:05:00Z"));
+        // Before the server is awake, tomorrow, too soon, not a time, no time.
+        assertThrows(InvalidReminderException.class, () -> service.schedule(PHONE, p256dh, auth, null, "2030-01-10T14:10:00Z"));
         assertThrows(InvalidReminderException.class, () -> service.schedule(PHONE, p256dh, auth, null, "2030-01-11T16:00:00Z"));
+        assertThrows(InvalidReminderException.class, () -> service.schedule(PHONE, p256dh, auth, null, "2030-01-10T09:50:00Z"));
         assertThrows(InvalidReminderException.class, () -> service.schedule(PHONE, p256dh, auth, null, "tonight"));
         assertThrows(InvalidReminderException.class, () -> service.schedule(PHONE, p256dh, auth, null, null));
         assertEquals(0, reminders.count());

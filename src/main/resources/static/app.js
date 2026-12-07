@@ -61,7 +61,9 @@ const TEXTS = {
     remindChoice: { 15: "בעוד רבע שעה", 60: "בעוד שעה", 180: "בעוד שלוש שעות" },
     remindNote: "ההתראה לא תגיד מה המשימה. היא רק תזכיר שמשהו קטן מחכה לך.",
     remindSet: { 15: "נזכיר לך בעוד רבע שעה.", 60: "נזכיר לך בעוד שעה.", 180: "נזכיר לך בעוד שלוש שעות." },
-    remindAt: (time) => `היום ב־${time}`,
+    remindAtLabel: "או בשעה שנוח לך, היום:",
+    remindAtButton: "להזכיר בשעה הזאת",
+    remindAtRange: (from, until) => `אפשר לבחור שעה בין ${from} ל־${until}.`,
     remindSetAt: (time) => `נזכיר לך היום ב־${time}.`,
     remindHours: (from, until) => `אפשר לקבל תזכורות בין ${from} ל־${until}. נשמח להזכיר לך אז.`,
     remindNoSupport: "בטלפון הזה אי אפשר לקבל תזכורות מהדפדפן. באייפון, צריך קודם להוסיף את \"שכנים\" למסך הבית.",
@@ -77,14 +79,14 @@ const TEXTS = {
     getHelp: "לעזרה מיידית",
 
     // After "done", one of these in turn (questions 8 and 12).
-    doneTitles: ["יפה!", "הצלחת!", "כל הכבוד!", "איזה יופי שהתגברת!", "וואו!"],
+    doneTitles: ["יפה!", "הצלחת!", "כל הכבוד!", "איזה יופי שהתגברת!", "וואו!", "זה מעולה!", "להמשיך כך!"],
     doneNote: "החלון שלך זוהר עכשיו אצל כל השכנים.",
     doneNoteLadder: "החלון שלך זוהר עכשיו אצל כל השכנים, והצעד סומן בסולם שלך.",
     again: "עוד משהו קטן?",
 
     // Kind words between neighbors (questions 12 and 13). Only these, never free text.
-    // The order matters: the server knows them by their number in this list (CHEER_KINDS = 4).
-    cheers: ["כל הכבוד!", "הצלחת!", "איזה יופי שהתגברת!", "וואו!"],
+    // The order matters: the server knows them by their number in this list (CHEER_KINDS = 6).
+    cheers: ["כל הכבוד!", "הצלחת!", "איזה יופי שהתגברת!", "וואו!", "זה מעולה!", "להמשיך כך!"],
     cheerQuestion: "מישהו מהשכנים סיים עכשיו משהו קטן. רוצה לשלוח מילה טובה?",
     cheerLater: "לא עכשיו",
     cheerSent: "נשלח. תודה שעודדת.",
@@ -114,23 +116,25 @@ const GROUPS = [
 // The next steps: "try" back to the task, "easier" another task, "be" just stay here,
 // "more" another kind word, "help" the help page.
 const STUCK = [
+    // Second review: every reply has a moment of imagining doing it; fear is met with "what's the worst, how likely,
+    // and how bad would it really be". Not for "it's very hard": that one goes straight to help.
     { answer: "זה נראה גדול מדי",
-      reply: "צעד גדול אפשר לחלק לצעדים קטנים. מה החלק הכי קטן שאפשר לעשות עכשיו? אפשר להתחיל רק ממנו.",
+      reply: "צעד גדול אפשר לחלק לכמה צעדים קטנים. אפשר לדמיין שעושים רק את החלק הראשון, הכי קטן. ואם עדיין קשה, אפשר לבחור משימה אחרת ולחזור לזו אחר כך.",
       next: ["try", "easier"] },
     { answer: "אין לי כוח",
-      reply: "יש ימים כאלה, וזה בסדר. אפשר לבחור משימה קלה יותר, או פשוט להישאר כאן עם השכנים.",
-      next: ["easier", "be"] },
+      reply: "יש ימים כאלה, וזה בסדר. אפשר לנוח רגע ולאגור כוח. בינתיים אפשר לדמיין שעושים את זה, לאט ובנחת, ולנסות כשמרגישים מוכנים.",
+      next: ["be", "try"] },
     { answer: "יש לי חשש ממה שיקרה",
-      reply: "החשש מוכר, והוא לא אומר שמשהו רע יקרה. אפשר לנסות לרגע קצר, ולעצור מתי שרוצים. גם ניסיון קצר הוא צעד.",
+      reply: "בוא ננסה להבין ממה החשש. מה הדבר הכי גרוע שיכול לקרות? כמה סביר שזה באמת יקרה? וגם אם זה יקרה, כמה גרוע זה יהיה באמת? עכשיו אפשר לדמיין שעושים את זה, ושזה עובר בסדר.",
       next: ["try", "more"] },
     { answer: "לא ברור לי מאיפה להתחיל",
-      reply: "אפשר להתחיל מהתנועה הראשונה: לקום, או רק להזיז את הרגליים. השאר יבוא אחר כך.",
+      reply: "אפשר להתחיל מהתנועה הראשונה: לקום, או רק להזיז את הרגליים. אפשר לדמיין את התנועה הזאת, ואז את מה שבא אחריה.",
       next: ["try", "more"] },
     { answer: "קשה לי להאמין שזה יעזור",
-      reply: "לא צריך להאמין כדי לנסות. אפשר לעשות את זה פעם אחת ולראות איך זה מרגיש.",
+      reply: "לא צריך להאמין כדי לנסות. אפשר לדמיין איך ירגיש אחרי שעושים את זה, ולנסות פעם אחת.",
       next: ["try", "easier"] },
     { answer: "משהו אחר",
-      reply: null, // one of the kind words below
+      reply: "אולי יש משהו אחר שמפחיד? אפשר לחשוב מה הדבר הכי גרוע שיכול לקרות: האם זה באמת כל כך גרוע? והאם זה באמת יכול לקרות?",
       next: ["try", "more"] },
     { answer: "קשה לי מאוד, לא רק המשימה",
       reply: "תודה שסיפרת. כדאי לדבר עם מישהו עכשיו. יש אנשים שזמינים בכל שעה ויודעים לעזור.",
@@ -211,6 +215,8 @@ $("change-task").textContent = TEXTS.changeTask;
 $("remind-button").textContent = TEXTS.remindButton;
 $("remind-question").textContent = TEXTS.remindQuestion;
 $("remind-back").textContent = TEXTS.back;
+$("remind-at-label").textContent = TEXTS.remindAtLabel;
+$("remind-at-button").textContent = TEXTS.remindAtButton;
 $("stuck-question").textContent = TEXTS.stuckQuestion;
 $("stuck-back").textContent = TEXTS.back;
 
@@ -541,8 +547,7 @@ async function openRemind() {
         $("remind-note").textContent = TEXTS.remindFailed;
         return;
     }
-    const times = options.times || [];
-    if (options.minutes.length === 0 && times.length === 0) {
+    if (options.minutes.length === 0 && !options.earliest) {
         $("remind-note").textContent = TEXTS.remindHours(localTime(options.fromUtc), localTime(options.untilUtc));
         return;
     }
@@ -555,7 +560,39 @@ async function openRemind() {
         choices.append(button);
     };
     options.minutes.forEach((minutes) => addChoice(TEXTS.remindChoice[minutes], { minutes }));
-    times.forEach((at) => addChoice(TEXTS.remindAt(clockTime(at)), { at }));
+    // "Today at...": any time the person picks, between the first and last the server can keep (second review).
+    const atForm = $("remind-at");
+    atForm.hidden = !options.earliest;
+    if (options.earliest) {
+        const from = clockTime(options.earliest);
+        const until = clockTime(options.latest);
+        const input = $("remind-at-time");
+        input.min = from;
+        input.max = until;
+        input.value = from;
+        $("remind-at-range").textContent = TEXTS.remindAtRange(from, until);
+        atForm.onsubmit = (event) => {
+            event.preventDefault();
+            const at = todayAt(input.value);
+            if (!at || at < options.earliest || at > options.latest) {
+                $("remind-at-range").textContent = TEXTS.remindAtRange(from, until);
+                input.focus();
+                return;
+            }
+            askForReminder({ at }, options.publicKey);
+        };
+    }
+}
+
+// "HH:mm" on the reader's clock, today, as an ISO instant ("2026-11-29T16:05:00.000Z"); null if it isn't a time.
+function todayAt(time) {
+    const match = /^(\d{2}):(\d{2})$/.exec(time || "");
+    if (!match) {
+        return null;
+    }
+    const date = new Date();
+    date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+    return date.toISOString().replace(".000Z", "Z");
 }
 
 // An instant from the server ("2026-11-29T16:00:00Z") as the reader's own clock shows it.
@@ -568,7 +605,7 @@ function base64urlToBytes(text) {
     return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
-// when: { minutes } from now, or { at } one of today's times.
+// when: { minutes } from now, or { at } a time today the person picked.
 async function askForReminder(when, publicKey) {
     try {
         // The phone asks the person here, only because they pressed a button for it.

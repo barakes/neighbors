@@ -417,3 +417,32 @@ body {
         transition: none;
     }
 }
+/* "Remind me later", today at a time the person picks. */
+.remind-at {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.remind-at-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+}
+
+.remind-at input[type="time"] {
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 2px solid var(--card-border);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 1.15rem;
+    color-scheme: dark; /* the clock icon light, on the night background */
+}
+
+.remind-at input[type="time"]:focus-visible {
+    outline: 3px solid var(--text);
+    outline-offset: 2px;
+}
